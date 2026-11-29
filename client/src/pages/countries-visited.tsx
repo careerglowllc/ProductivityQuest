@@ -35,7 +35,7 @@ const WORLD_50M_URL = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.
 const CITY_REGIONS_URL = "/geo/city-regions.geojson";
 // Detailed view: countries rendered as focused city sub-regions instead of the whole country
 // (Italy also gets this treatment, via the existing Italy regions overlay — see ITALY_REGION_TO_ISO)
-const CITY_DETAIL_NUMERIC_IDS = new Set(["392", "620", "724", "170", "276", "250", "380", "156", "704", "764"]);
+const CITY_DETAIL_NUMERIC_IDS = new Set(["392", "620", "724", "170", "276", "250", "380", "156", "704", "764", "356", "756"]);
 
 // City-region polygons are too small to see/click at world-map zoom, so we also drop a small
 // fixed-size dot marker at each one's centroid — always visible/clickable regardless of zoom.
@@ -55,6 +55,11 @@ const CITY_MARKERS: { coords: [number, number]; parentIso: string; label: string
   { coords: [100.523, 13.689], parentIso: "THA", label: "Bangkok" },
   { coords: [98.849, 18.997], parentIso: "THA", label: "Chiang Mai" },
   { coords: [12.483, 41.895], parentIso: "ITA", label: "Rome" },
+  { coords: [77.209, 28.614], parentIso: "IND", label: "New Delhi" },
+  { coords: [78.487, 17.385], parentIso: "IND", label: "Hyderabad" },
+  { coords: [6.143, 46.204], parentIso: "CHE", label: "Geneva" },
+  { coords: [8.541, 47.377], parentIso: "CHE", label: "Zurich" },
+  { coords: [8.305, 47.050], parentIso: "CHE", label: "Lucerne" },
 ];
 
 // Numeric ISO 3166-1 → alpha-3 lookup for all seeded countries
@@ -69,6 +74,7 @@ const NUMERIC_TO_ALPHA3: Record<string, string> = {
   "392": "JPN", "156": "CHN", "704": "VNM", "764": "THA", "170": "COL",
   "616": "POL", "620": "PRT", "724": "ESP", "250": "FRA",
   "380": "ITA", "203": "CZE", "630": "PRI",
+  "356": "IND", "756": "CHE",
   // HKG (344) omitted — rendered via separate 50m overlay
   "376": "ISR", "158": "TWN",
   // Americas: USA (840) and CAN (124) omitted — rendered via state/province overlays
@@ -149,7 +155,7 @@ const ITALY_REGION_TO_ISO: Record<string, string> = {
 const SEED_ISOS = [
   "MEX","NLD","BEL","IRL","DEU","JPN","CHN","VNM","THA","COL",
   "POL","PRT","ESP","FRA","ITA","CZE","HKG","PRI",
-  "ISR","TWN",
+  "ISR","TWN","IND","CHE",
   // US overall + legacy state keys
   "USA","HAW","ALA",
   // All 50 US states (+ DC)
@@ -178,7 +184,7 @@ const ISO_NAMES: Record<string, string> = {
   THA: "Thailand", COL: "Colombia", POL: "Poland", PRT: "Portugal",
   ESP: "Spain", FRA: "France", ITA: "Italy",
   CZE: "Czechia", HKG: "Hong Kong", PRI: "Puerto Rico",
-  ISR: "Israel", TWN: "Taiwan",
+  ISR: "Israel", TWN: "Taiwan", IND: "India", CHE: "Switzerland",
   USA: "United States", CAN: "Canada", HAW: "Hawaii 🌺", ALA: "Alaska ❄️",
   HUN: "Hungary", HRV: "Croatia",
   // GBR is never stored (visits are tracked per UK nation below) — name kept only for the simple-view aggregate
@@ -465,6 +471,24 @@ export default function CountriesVisitedPage() {
       updates["country-__v8"] = "1";
     }
 
+    // v9 migration: mark India and Switzerland as visited
+    if (!kvData["country-__v9"]) {
+      const v9Seeds: Record<string, string[]> = {
+        IND: ["New Delhi", "Hyderabad"],
+        CHE: ["Geneva", "Zurich", "Lucerne"],
+      };
+      for (const [iso, cities] of Object.entries(v9Seeds)) {
+        const raw = updates[storageKey(iso)] ?? kvData[storageKey(iso)];
+        const existing: CountryEntry = raw ? JSON.parse(raw) : EMPTY_ENTRY();
+        updates[storageKey(iso)] = JSON.stringify({
+          ...existing,
+          visitedAt: existing.visitedAt || "visited",
+          cities: existing.cities?.length ? existing.cities : cities,
+        });
+      }
+      updates["country-__v9"] = "1";
+    }
+
     if (Object.keys(updates).length > 0) {
       saveMutation.mutate({
         updates,
@@ -624,7 +648,7 @@ export default function CountriesVisitedPage() {
         </div>
         <p className="text-slate-400 text-sm mb-4">
           {view === "simple"
-            ? "Whole countries only. Click any country to log your visit. Switch to Detailed for US states, Canada provinces, UK nations, Italy's regions & city hotspots (Japan, Portugal, Spain, Colombia, Germany, France, China, Vietnam & Thailand)."
+            ? "Whole countries only. Click any country to log your visit. Switch to Detailed for US states, Canada provinces, UK nations, Italy's regions & city hotspots (Japan, Portugal, Spain, Colombia, Germany, France, China, Vietnam, Thailand, India & Switzerland)."
             : "Click any country, state, province, or region to log your visit. Highlighted = visited. Hover to see names."}
         </p>
       </div>
@@ -925,7 +949,7 @@ export default function CountriesVisitedPage() {
               }
             </Geographies>
 
-            {/* City-focused sub-regions — Japan/Portugal/Spain/Colombia/Germany/France/China/Vietnam/Thailand
+            {/* City-focused sub-regions — Japan/Portugal/Spain/Colombia/Germany/France/China/Vietnam/Thailand/India/Switzerland
                 render as just the city area(s) visited, reusing each country's existing visited record */}
             <Geographies geography={CITY_REGIONS_URL}>
               {({ geographies }: { geographies: any[] }) =>
