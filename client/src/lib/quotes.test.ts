@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NO_REPEAT_DAYS, QUOTES_KEY, QUOTE_HISTORY_KEY, SEED_QUOTES, buildQuotesCSVExport, dayRandom, loadQuoteHistory, loadQuotes, localDay, pickQuoteOfTheDay, shiftDay, type Quote, type QuoteHistory } from "./quotes";
+import { NO_REPEAT_DAYS, dashboardQuotes, QUOTES_KEY, QUOTE_HISTORY_KEY, SEED_QUOTES, buildQuotesCSVExport, dayRandom, loadQuoteHistory, loadQuotes, localDay, pickQuoteOfTheDay, shiftDay, type Quote, type QuoteHistory } from "./quotes";
 
 const memory = (data: Record<string, string>) => ({ getItem: (key: string) => data[key] ?? null });
 const make = (count: number): Quote[] => Array.from({ length: count }, (_, i) => ({ id: `q${i}`, text: `Quote ${i}`, author: "A", createdAt: "" }));
@@ -48,9 +48,9 @@ test("no quote repeats within 7 days, over a long run with ten quotes", () => {
   }
 });
 
-test("the picks are random, not a fixed rotation, and use the whole list", () => {
+test("the picks are random, not a fixed rotation, and use the whole list of dashboard-length quotes", () => {
   const shown = simulate(SEED_QUOTES, "2026-01-01", 120);
-  assert.equal(new Set(shown).size, 10);
+  assert.equal(new Set(shown).size, dashboardQuotes(SEED_QUOTES).length);
   const order = (run: string[]) => run.slice(0, 10).join();
   assert.notEqual(order(shown), order(simulate(SEED_QUOTES, "2026-06-01", 120)));
   assert.notEqual(shown.slice(0, 10).join(), shown.slice(10, 20).join());

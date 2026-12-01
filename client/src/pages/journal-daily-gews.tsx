@@ -196,7 +196,7 @@ export default function JournalDailyGlewPage() {
   const [editingLineText, setEditingLineText] = useState("");
   const [lastUndo, setLastUndo] = useState<{ label: string; undo: () => void } | null>(null);
   const [lastRedo, setLastRedo] = useState<{ label: string; redo: () => void } | null>(null);
-  const { swipeCallbackRef, style: swipeStyle } = useSwipeDownToClose(dialogOpen, setDialogOpen, isMobile);
+  const { swipeCallbackRef } = useSwipeDownToClose(dialogOpen, setDialogOpen, isMobile, "translate(-50%, -50%)");
 
   // Composer — the primary capture path: one category, one reflection at a time, appended to today.
   const [composerCategory, setComposerCategory] = useState<GlewCategory>("wins");
@@ -664,7 +664,7 @@ export default function JournalDailyGlewPage() {
 
       {/* Editor dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent style={swipeStyle} className="bg-[var(--jrnl-paper)] border border-[var(--jrnl-line)] text-[var(--jrnl-ink)] max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-[var(--jrnl-paper)] border border-[var(--jrnl-line)] text-[var(--jrnl-ink)] max-w-2xl max-h-[90vh] overflow-y-auto">
           <div ref={isMobile ? swipeCallbackRef : undefined} className="contents">
           {isMobile && (
             <div className="flex justify-center pb-2 -mt-1">

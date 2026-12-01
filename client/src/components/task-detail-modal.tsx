@@ -40,8 +40,9 @@ import { format } from "date-fns";
 import { QuestTypeSelector } from "@/components/quest-type-chooser";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useSwipeDownToClose } from "@/hooks/use-swipe-down-to-close";
 import { useTheme } from "@/contexts/theme-context";
 import { detailsFadeClass } from "./details-fade";
 import { AttachmentArea } from "@/components/attachment-area";
@@ -524,190 +525,8 @@ export function TaskDetailModal({ task, open, onOpenChange, onSeeQuestline }: Ta
     }
   };
 
-  // ── iOS-style swipe-down-to-close ──
-  // Matches native iOS sheet dismiss: works from anywhere when scrolled to top,
-  // velocity-based closing, scale+opacity animation, low threshold for quick flicks.
-  const swipeRef = useRef<{
-    startY: number;
-    startTime: number;
-    startScrollTop: number;
-    dragging: boolean;
-    scrollEl: HTMLElement | null;
-    lastY: number;
-    lastTime: number;
-    velocityY: number;
-  }>({
-    startY: 0, startTime: 0, startScrollTop: 0, dragging: false,
-    scrollEl: null, lastY: 0, lastTime: 0, velocityY: 0,
-  });
-  const [dragOffset, setDragOffset] = useState(0);
-  const dragOffsetRef = useRef(0);
-  const touchElRef = useRef<HTMLDivElement | null>(null);
-  const listenersAttachedRef = useRef(false);
-  const onOpenChangeRef = useRef(onOpenChange);
-  onOpenChangeRef.current = onOpenChange;
-
-  useEffect(() => { dragOffsetRef.current = dragOffset; }, [dragOffset]);
-
-  const handleTouchStart = useCallback((e: TouchEvent) => {
-    const el = touchElRef.current;
-    if (!el) return;
-    // Walk up to find the scrollable container
-    let scrollEl: HTMLElement | null = el.parentElement;
-    while (scrollEl && scrollEl.scrollHeight <= scrollEl.clientHeight + 1) {
-      scrollEl = scrollEl.parentElement;
-    }
-    if (!scrollEl) scrollEl = el.parentElement;
-    const scrollTop = scrollEl?.scrollTop ?? 0;
-    const now = Date.now();
-    swipeRef.current = {
-      startY: e.touches[0].clientY,
-      startTime: now,
-      startScrollTop: scrollTop,
-      dragging: false,
-      scrollEl,
-      lastY: e.touches[0].clientY,
-      lastTime: now,
-      velocityY: 0,
-    };
-  }, []);
-
-  const handleTouchMove = useCallback((e: TouchEvent) => {
-    const s = swipeRef.current;
-    const touchY = e.touches[0].clientY;
-    const deltaY = touchY - s.startY;
-    const currentScrollTop = s.scrollEl?.scrollTop ?? 0;
-    const now = Date.now();
-
-    // Track velocity (smoothed over last frame)
-    const dt = now - s.lastTime;
-    if (dt > 0) {
-      const instantVelocity = (touchY - s.lastY) / dt; // px/ms, positive = downward
-      s.velocityY = 0.7 * instantVelocity + 0.3 * s.velocityY; // smoothed
-    }
-    s.lastY = touchY;
-    s.lastTime = now;
-
-    // Start dragging: content at/near top AND pulling down
-    if (!s.dragging && s.startScrollTop <= 5 && currentScrollTop <= 5 && deltaY > 3) {
-      s.dragging = true;
-    }
-
-    if (s.dragging && deltaY > 0) {
-      // Slight rubber-band resistance — feels natural but follows finger closely
-      const offset = deltaY * 0.85;
-      dragOffsetRef.current = offset;
-      setDragOffset(offset);
-      e.preventDefault();
-    } else if (s.dragging && deltaY <= 0) {
-      // User swiped back up past origin — snap to 0
-      dragOffsetRef.current = 0;
-      setDragOffset(0);
-    }
-  }, []);
-
-  const handleTouchEnd = useCallback(() => {
-    const s = swipeRef.current;
-    if (!s.dragging) {
-      setDragOffset(0);
-      dragOffsetRef.current = 0;
-      return;
-    }
-
-    const offset = dragOffsetRef.current;
-    const velocity = s.velocityY; // px/ms, positive = downward
-
-    // iOS-style dismiss logic:
-    // 1. Quick flick (velocity > 0.3 px/ms) closes regardless of distance
-    // 2. Dragged past 25% of screen height closes
-    // 3. Dragged past 80px with mild downward velocity closes
-    const screenH = window.innerHeight;
-    const shouldClose =
-      velocity > 0.3 ||                           // fast flick
-      offset > screenH * 0.25 ||                   // dragged far enough
-      (offset > 80 && velocity > 0.05);            // moderate drag + mild velocity
-
-    if (shouldClose) {
-      // Animate out: scale down + slide down + fade
-      dragOffsetRef.current = screenH;
-      setDragOffset(screenH);
-      // Let the CSS transition play, then close
-      setTimeout(() => {
-        onOpenChangeRef.current(false);
-        setDragOffset(0);
-        dragOffsetRef.current = 0;
-      }, 250);
-    } else {
-      // Snap back
-      setDragOffset(0);
-      dragOffsetRef.current = 0;
-    }
-    s.dragging = false;
-  }, []);
-
-  // Callback ref — attaches native touch listeners when the DOM node mounts
-  const swipeCallbackRef = useCallback((node: HTMLDivElement | null) => {
-    if (touchElRef.current && listenersAttachedRef.current) {
-      touchElRef.current.removeEventListener('touchstart', handleTouchStart as any);
-      touchElRef.current.removeEventListener('touchmove', handleTouchMove as any);
-      touchElRef.current.removeEventListener('touchend', handleTouchEnd as any);
-      listenersAttachedRef.current = false;
-    }
-    touchElRef.current = node;
-    if (node && isMobile) {
-      node.addEventListener('touchstart', handleTouchStart as any, { passive: true });
-      node.addEventListener('touchmove', handleTouchMove as any, { passive: false });
-      node.addEventListener('touchend', handleTouchEnd as any, { passive: true });
-      listenersAttachedRef.current = true;
-    }
-  }, [isMobile, handleTouchStart, handleTouchMove, handleTouchEnd]);
-
-  // Cleanup on modal close / unmount
-  useEffect(() => {
-    if (!open) {
-      setDragOffset(0);
-      dragOffsetRef.current = 0;
-    }
-    return () => {
-      if (touchElRef.current && listenersAttachedRef.current) {
-        touchElRef.current.removeEventListener('touchstart', handleTouchStart as any);
-        touchElRef.current.removeEventListener('touchmove', handleTouchMove as any);
-        touchElRef.current.removeEventListener('touchend', handleTouchEnd as any);
-        listenersAttachedRef.current = false;
-      }
-    };
-  }, [open, handleTouchStart, handleTouchMove, handleTouchEnd]);
-
-  // Compute iOS-style transform: translateY + scale down + rounded corners + opacity
-  const getMobileStyle = (): React.CSSProperties | undefined => {
-    if (!isMobile) return undefined;
-    const screenH = window.innerHeight;
-    if (dragOffset > 0) {
-      // During drag: scale shrinks from 1 → 0.88 as offset → screenH*0.4
-      const progress = Math.min(dragOffset / (screenH * 0.4), 1);
-      const scale = 1 - progress * 0.12; // 1 → 0.88
-      const opacity = 1 - progress * 0.5; // 1 → 0.5
-      const radius = progress * 20; // 0 → 20px
-      // Check if this is the close animation (offset >= screenH means we're animating out)
-      const isClosing = dragOffset >= screenH;
-      return {
-        transform: `translateY(${dragOffset}px) scale(${isClosing ? 0.85 : scale})`,
-        transformOrigin: 'top center',
-        borderRadius: `${isClosing ? 20 : radius}px`,
-        opacity: isClosing ? 0 : opacity,
-        transition: isClosing ? 'transform 0.25s ease-out, opacity 0.25s ease-out, border-radius 0.25s ease-out' : 'none',
-        willChange: 'transform, opacity',
-      };
-    }
-    // Resting state — smooth snap-back
-    return {
-      transform: 'translateY(0) scale(1)',
-      transformOrigin: 'top center',
-      borderRadius: '0px',
-      opacity: 1,
-      transition: 'transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s ease-out, border-radius 0.3s ease-out',
-    };
-  };
+  // iOS-style swipe-down-to-minimize (mobile only): shrinks and slides away with the backdrop
+  const { swipeCallbackRef } = useSwipeDownToClose(open, onOpenChange, isMobile);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -716,7 +535,6 @@ export function TaskDetailModal({ task, open, onOpenChange, onSeeQuestline }: Ta
         onInteractOutside={(event) => {
           if ((event.target as HTMLElement | null)?.closest?.("[data-radix-toast-viewport]")) event.preventDefault();
         }}
-        style={getMobileStyle()}
         className={`${isMobile ? 'max-w-full w-full h-full max-h-full m-0 rounded-none !left-0 !top-0 !translate-x-0 !translate-y-0 pt-[max(1rem,env(safe-area-inset-top))] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] [&>button]:top-[max(0.75rem,env(safe-area-inset-top))] !animate-none' : 'max-w-2xl max-h-[90vh] p-6'} overflow-y-auto bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 border-2 border-yellow-600/30 ${isMobile ? '' : 'data-[state=open]:animate-in data-[state=open]:zoom-in-75 data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:zoom-out-75 data-[state=closed]:duration-200'}`}>
         {/* Inner touch wrapper for swipe-down-to-close on mobile */}
         <div ref={isMobile ? swipeCallbackRef : undefined} className="min-h-full">

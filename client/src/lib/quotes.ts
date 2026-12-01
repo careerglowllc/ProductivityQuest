@@ -5,6 +5,8 @@ export const QUOTES_KEY = "journal-quotes-v1";
 export const QUOTE_HISTORY_KEY = "journal-quote-of-day-v1";
 export const NO_REPEAT_DAYS = 7;
 const KEEP_HISTORY_DAYS = 30;
+// The dashboard row only has room for a line or two, so the quote of the day is picked from quotes up to this long.
+export const DASHBOARD_QUOTE_MAX_CHARS = 140;
 
 export type Quote = { id: string; text: string; author: string; source?: string; createdAt: string };
 export type QuoteHistory = Record<string, string>; // YYYY-MM-DD → quote id shown that day
@@ -65,9 +67,17 @@ export function dayRandom(day: string): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+// The quotes short enough for the dashboard. If too few are short for the no-repeat rule to work, every quote is allowed.
+export function dashboardQuotes(quotes: Quote[]): Quote[] {
+  const short = quotes.filter((q) => q.text.length <= DASHBOARD_QUOTE_MAX_CHARS);
+  return short.length > NO_REPEAT_DAYS ? short : quotes;
+}
+
 // One quote per day, random but never one shown in the previous 7 days. If the list is too short for that
 // (7 or fewer quotes), it avoids yesterday's quote at least. The pick is remembered so reloads show the same quote.
-export function pickQuoteOfTheDay(quotes: Quote[], day: string, history: QuoteHistory): { quote: Quote | null; history: QuoteHistory } {
+// Only quotes short enough for the dashboard are picked (see dashboardQuotes).
+export function pickQuoteOfTheDay(allQuotes: Quote[], day: string, history: QuoteHistory): { quote: Quote | null; history: QuoteHistory } {
+  const quotes = dashboardQuotes(allQuotes);
   if (quotes.length === 0) return { quote: null, history };
   const known = quotes.find((q) => q.id === history[day]);
   if (known) return { quote: known, history };

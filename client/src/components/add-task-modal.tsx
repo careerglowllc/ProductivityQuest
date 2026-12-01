@@ -23,6 +23,8 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useSwipeDownToClose } from "@/hooks/use-swipe-down-to-close";
 import { calculateGoldValue } from "@/lib/goldCalculation";
 import { AttachmentArea } from "@/components/attachment-area";
 import type { QuestAttachment } from "@/lib/attachments";
@@ -509,6 +511,8 @@ function QuestDateField({ label, required, hint, value, onChange, shortcuts, tes
 export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
+  const { swipeCallbackRef } = useSwipeDownToClose(open, onOpenChange, isMobile, "translate(-50%, -50%)");
 
   // Form state
   // null = the first step, where the quest type is chosen before the form appears.
@@ -743,6 +747,7 @@ export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-xl overflow-hidden border-2 border-yellow-600/40 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-0 text-yellow-100">
+          <div ref={isMobile ? swipeCallbackRef : undefined} className="contents">
           <DialogHeader className="border-b border-yellow-600/20 px-6 pb-2 pt-6">
             <DialogTitle className="font-serif text-2xl text-yellow-100">Create New Quest</DialogTitle>
           </DialogHeader>
@@ -751,6 +756,7 @@ export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
             <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full border-yellow-600/40 text-yellow-200 hover:bg-slate-700/50">
               Cancel
             </Button>
+          </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -762,6 +768,7 @@ export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
       <DialogContent className="max-w-3xl h-[90vh] flex flex-col bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 border-2 border-yellow-600/40 text-yellow-100 overflow-hidden p-0"
         style={{ display: 'flex', flexDirection: 'column', height: '90vh' }}
       >
+        <div ref={isMobile ? swipeCallbackRef : undefined} className="contents">
         <DialogHeader className="px-6 pt-6 pb-2 flex-shrink-0 border-b border-yellow-600/20">
           <DialogTitle className="text-2xl font-serif text-yellow-100">
             Create New Quest
@@ -1168,6 +1175,7 @@ export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
           >
             Cancel
           </Button>
+        </div>
         </div>
       </DialogContent>
     </Dialog>
