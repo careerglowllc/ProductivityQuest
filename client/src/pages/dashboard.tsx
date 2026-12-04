@@ -402,7 +402,7 @@ function useFireGoal() {
   const viiixPrice = viiixData?.price ?? readCachedPrice("cache_viiix_price");
 
   const btcHoldings = readNum("nw-btc", 1);
-  const coinbaseBtcHoldings = readNum("nw-coinbase-btc", 0.42362502);
+  const coinbaseBtcHoldings = readNum("nw-coinbase-btc", 0.01092677);
   const totalBtcValue = btcHoldings * btcPrice + coinbaseBtcHoldings * btcPrice;
   const vtsaxValue = readNum("nw-vtsax", 58.792) * vtsaxPrice;
   const vooValue = readNum("nw-voo", 241.3667) * vooPrice;

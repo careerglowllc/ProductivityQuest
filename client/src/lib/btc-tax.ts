@@ -32,15 +32,10 @@ interface BtcLot {
   costBasis: number;
 }
 
-// FIFO-remaining Coinbase lots as of 2026-09-20 (all short-term as of that date).
+// FIFO-remaining Coinbase lots as of 2026-12-03, after 0.41269825 BTC left the account. The older lots
+// were used up first; what is left is the tail of the 2026-07-08 lot (0.0938 BTC for $6,000), pro-rated.
 const COINBASE_LOTS: BtcLot[] = [
-  { date: "2026-02-09", btc: 0.002644, costBasis: 191.13 },
-  { date: "2026-03-10", btc: 0.0416, costBasis: 3000 },
-  { date: "2026-05-21", btc: 0.025, costBasis: 2000 },
-  { date: "2026-06-02", btc: 0.0724, costBasis: 5000 },
-  { date: "2026-06-10", btc: 0.0785, costBasis: 5000 },
-  { date: "2026-06-23", btc: 0.109, costBasis: 7000 },
-  { date: "2026-07-08", btc: 0.0938, costBasis: 6000 },
+  { date: "2026-07-08", btc: 0.010246, costBasis: 655.37 },
 ];
 
 // FIFO-remaining Ledger (cold-storage hardware wallet) lots as of 2026-09-20.

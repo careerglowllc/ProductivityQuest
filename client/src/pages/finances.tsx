@@ -1357,6 +1357,20 @@ export default function Finances() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // One-time migration: Dec 3 2026 — 0.41269825 BTC removed from Coinbase (0.42362502 → 0.01092677).
+  // Forces the value on all devices. The matching FIFO lot update is in btc-tax.ts.
+  useEffect(() => {
+    try {
+      const MIGRATION_KEY = "nw-migration-20261203-coinbase-btc";
+      if (!localStorage.getItem(MIGRATION_KEY)) {
+        localStorage.setItem("nw-coinbase-btc", "0.01092677");
+        localStorage.setItem(MIGRATION_KEY, "1");
+        setCoinbaseBtcHoldings(0.01092677);
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Resizable table columns: [Item, Category, Monthly, Annual, Recur, Actions]
   const [colWidths, setColWidths] = useState<number[]>([320, 160, 110, 110, 150, 48]);
   const resizingCol = useRef<{ idx: number; startX: number; startW: number } | null>(null);
@@ -1369,7 +1383,7 @@ export default function Finances() {
     try { return parseFloat(localStorage.getItem("nw-btc") || "1"); } catch { return 1; }
   });
   const [coinbaseBtcHoldings, setCoinbaseBtcHoldings] = useState<number>(() => {
-    try { return parseFloat(localStorage.getItem("nw-coinbase-btc") || "0.42362502"); } catch { return 0.42362502; }
+    try { return parseFloat(localStorage.getItem("nw-coinbase-btc") || "0.01092677"); } catch { return 0.01092677; }
   });
   const [vtsaxHoldings, setVtsaxHoldings] = useState<number>(() => {
     try { return parseFloat(localStorage.getItem("nw-vtsax") || "146.857"); } catch { return 146.857; }
