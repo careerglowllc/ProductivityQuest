@@ -32,11 +32,77 @@ interface BtcLot {
   costBasis: number;
 }
 
-// FIFO-remaining Coinbase lots as of 2026-12-03, after 0.41269825 BTC left the account. The older lots
-// were used up first; what is left is the tail of the 2026-07-08 lot (0.0938 BTC for $6,000), pro-rated.
-const COINBASE_LOTS: BtcLot[] = [
-  { date: "2026-07-08", btc: 0.010246, costBasis: 655.37 },
+// FIFO-remaining Coinbase lots as of 2026-09-20 (all short-term as of that date), before the sale below.
+const COINBASE_LOTS_BEFORE_SALES: BtcLot[] = [
+  { date: "2026-02-09", btc: 0.002644, costBasis: 191.13 },
+  { date: "2026-03-10", btc: 0.0416, costBasis: 3000 },
+  { date: "2026-05-21", btc: 0.025, costBasis: 2000 },
+  { date: "2026-06-02", btc: 0.0724, costBasis: 5000 },
+  { date: "2026-06-10", btc: 0.0785, costBasis: 5000 },
+  { date: "2026-06-23", btc: 0.109, costBasis: 7000 },
+  { date: "2026-07-08", btc: 0.0938, costBasis: 6000 },
 ];
+
+export interface BtcSale {
+  date: string;
+  btc: number;
+  /** USD per BTC the sale filled at. */
+  pricePerBtc: number;
+  /** Exchange fee in USD, taken out of the proceeds. */
+  fee: number;
+}
+
+// Coinbase BTC that was sold. 2026-12-03 02:20 PST (Coinbase receipt W52WN66CD2): $22,000.00 of BTC at $53,307.71,
+// less a $412.50 fee, so $21,587.50 was received.
+export const COINBASE_SALES: BtcSale[] = [
+  { date: "2026-12-03", btc: 0.41269825, pricePerBtc: 53307.71, fee: 412.5 },
+];
+
+export interface BtcSalesSummary {
+  btcSold: number;
+  /** Cash received, after fees. */
+  proceeds: number;
+  /** Cost basis of the lots the sold BTC came from (FIFO). */
+  costBasisSold: number;
+  realizedGain: number;
+}
+
+// Sells oldest lots first (the same FIFO order used for the rest of this file).
+function applySales(lots: BtcLot[], sales: BtcSale[]): { remaining: BtcLot[]; summary: BtcSalesSummary } {
+  const remaining = lots.map((l) => ({ ...l }));
+  const summary: BtcSalesSummary = { btcSold: 0, proceeds: 0, costBasisSold: 0, realizedGain: 0 };
+  for (const sale of sales) {
+    let toSell = sale.btc;
+    let basis = 0;
+    for (const lot of remaining) {
+      if (toSell <= 0) break;
+      const take = Math.min(lot.btc, toSell);
+      if (take <= 0) continue;
+      const share = take / lot.btc;
+      basis += lot.costBasis * share;
+      lot.costBasis -= lot.costBasis * share;
+      lot.btc -= take;
+      toSell -= take;
+    }
+    const proceeds = sale.btc * sale.pricePerBtc - sale.fee;
+    summary.btcSold += sale.btc;
+    summary.proceeds += proceeds;
+    summary.costBasisSold += basis;
+    summary.realizedGain += proceeds - basis;
+  }
+  return { remaining: remaining.filter((l) => l.btc > 1e-12), summary };
+}
+
+const COINBASE_AFTER_SALES = applySales(COINBASE_LOTS_BEFORE_SALES, COINBASE_SALES);
+const COINBASE_LOTS: BtcLot[] = COINBASE_AFTER_SALES.remaining;
+
+/**
+ * What Coinbase sales brought in and what that BTC originally cost. Return calculations add this to the
+ * BTC still held, so selling BTC shows up as a realized gain/loss instead of as money that vanished.
+ */
+export function coinbaseSalesSummary(): BtcSalesSummary {
+  return COINBASE_AFTER_SALES.summary;
+}
 
 // FIFO-remaining Ledger (cold-storage hardware wallet) lots as of 2026-09-20.
 const LEDGER_LOTS: BtcLot[] = [

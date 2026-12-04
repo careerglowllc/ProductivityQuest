@@ -33,7 +33,7 @@ import type { FinancialItem, NwSnapshot, FamilyContribution } from "@shared/sche
 import { rowsToCSV, type CSVExport } from "@/lib/csv-export";
 import { rothIraTrueAfterPenalty, rothIraEffectiveMultiplier, ROTH_TOTAL_BASIS } from "@/lib/roth-ira-tax";
 import { brokerageAfterTax } from "@/lib/brokerage-tax";
-import { coinbaseBtcTax, ledgerBtcTax } from "@/lib/btc-tax";
+import { coinbaseBtcTax, coinbaseSalesSummary, ledgerBtcTax } from "@/lib/btc-tax";
 import { domainAccountDetail, domainAfterTax } from "@/lib/domain-value";
 
 const CATEGORIES = [
@@ -6632,6 +6632,7 @@ export default function Finances() {
               const ibitAfterTaxValue = ibitCurrentValue * rothMultiplier;
               const ledgerTax = ledgerBtcTax(btcHoldings, btcPrice);
               const coinbaseTax = coinbaseBtcTax(coinbaseBtcHoldings, btcPrice);
+              const coinbaseSales = coinbaseSalesSummary();
               const isLoading = btcLoading || ibitLoading;
               const fmt = (n: number) => n > 0
                 ? `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -6644,11 +6645,13 @@ export default function Finances() {
 
               const compareRows = [
                 { key: "ibit", label: "🌿 IBIT (Roth IRA)", cardClass: "border-emerald-500/30", labelClass: "text-emerald-300", current: ibitCurrentValue, afterTax: ibitAfterTaxValue, costBasis: ibitCostBasis, note: "cost basis is an estimate — Roth IRA doesn't track IBIT separately from VTSAX" },
-                { key: "coinbase", label: "🔵 Coinbase", cardClass: "border-orange-500/30", labelClass: "text-orange-300", current: coinbaseValue, afterTax: coinbaseTax.afterTaxValue, costBasis: coinbaseTax.costBasis, note: "real cost basis from your Coinbase purchase history" },
+                { key: "coinbase", label: "🔵 Coinbase", cardClass: "border-orange-500/30", labelClass: "text-orange-300", current: coinbaseValue, cashedOut: coinbaseSales.proceeds, afterTax: coinbaseTax.afterTaxValue, costBasis: coinbaseTax.costBasis + coinbaseSales.costBasisSold, note: "real cost basis from your Coinbase purchase history", soldNote: `Includes ${coinbaseSales.btcSold.toFixed(8)} BTC you sold on Dec 3 2026: ${fmt(coinbaseSales.proceeds)} received for ${fmt(coinbaseSales.costBasisSold)} of cost (${coinbaseSales.realizedGain >= 0 ? "+" : "-"}${fmt(Math.abs(coinbaseSales.realizedGain))} realized, after fees)` },
                 { key: "wallet", label: "₿ BTC Wallet", cardClass: "border-yellow-500/30", labelClass: "text-yellow-300", current: btcValue, afterTax: ledgerTax.afterTaxValue, costBasis: ledgerTax.costBasis, note: "real cost basis from your Coinbase + Ledger purchase history" },
               ];
+              // Money from BTC that was sold counts as part of what the investment is "worth" (see btc-tax.ts COINBASE_SALES),
+              // so a sale shows up as a realized gain/loss instead of the holdings simply shrinking.
               const totalInvested = compareRows.reduce((s, r) => s + r.costBasis, 0);
-              const totalCurrentValue = compareRows.reduce((s, r) => s + r.current, 0);
+              const totalCurrentValue = compareRows.reduce((s, r) => s + r.current + (r.cashedOut ?? 0), 0);
               const totalGainDollar = totalCurrentValue - totalInvested;
               const totalGainPct = totalInvested > 0 ? (totalGainDollar / totalInvested) * 100 : 0;
               const gainUp = totalGainDollar >= 0;
@@ -6665,7 +6668,7 @@ export default function Finances() {
                   <Card className={gainUp ? "bg-slate-800/60 border-green-500/30" : "bg-slate-800/60 border-red-500/30"}>
                     <CardHeader className="pb-2">
                       <CardTitle className={`text-base flex items-center gap-2 ${gainUp ? "text-green-300" : "text-red-300"}`}>💰 My Crypto Gains</CardTitle>
-                      <CardDescription className="text-slate-400 text-xs">What you've put in vs. what it's worth now, across IBIT + Coinbase + BTC Wallet</CardDescription>
+                      <CardDescription className="text-slate-400 text-xs">What you've put in vs. what it's worth now (plus cash from BTC you sold), across IBIT + Coinbase + BTC Wallet</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
@@ -6688,14 +6691,18 @@ export default function Finances() {
                       </div>
                       <div className="space-y-1.5">
                         {compareRows.map(row => {
-                          const gain = row.current - row.costBasis;
+                          const worth = row.current + (row.cashedOut ?? 0);
+                          const gain = worth - row.costBasis;
                           const pct = row.costBasis > 0 ? (gain / row.costBasis) * 100 : 0;
                           return (
-                            <div key={row.key} className="flex items-center justify-between text-xs py-1 border-b border-slate-700/30 last:border-0">
-                              <span className={`font-semibold ${row.labelClass}`}>{row.label}</span>
-                              <span className="text-slate-400">invested {fmt(row.costBasis)}</span>
-                              <span className="text-slate-400">now {fmt(row.current)}</span>
-                              <span className={gain >= 0 ? "text-green-400" : "text-red-400"}>{gain >= 0 ? "+" : "-"}{fmt(Math.abs(gain))} ({gain >= 0 ? "+" : ""}{pct.toFixed(1)}%)</span>
+                            <div key={row.key} className="py-1 border-b border-slate-700/30 last:border-0">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className={`font-semibold ${row.labelClass}`}>{row.label}</span>
+                                <span className="text-slate-400">invested {fmt(row.costBasis)}</span>
+                                <span className="text-slate-400">now {fmt(worth)}</span>
+                                <span className={gain >= 0 ? "text-green-400" : "text-red-400"}>{gain >= 0 ? "+" : "-"}{fmt(Math.abs(gain))} ({gain >= 0 ? "+" : ""}{pct.toFixed(1)}%)</span>
+                              </div>
+                              {row.soldNote && <p className="text-[9px] text-slate-500 mt-0.5">{row.soldNote}. Holdings left: {fmt(row.current)}.</p>}
                             </div>
                           );
                         })}
@@ -6717,8 +6724,12 @@ export default function Finances() {
                             <div className="mt-1.5 space-y-1 text-xs">
                               <div className="flex justify-between"><span className="text-slate-400">Current value</span><span className="text-white font-semibold">{isLoading ? "…" : fmt(row.current)}</span></div>
                               <div className="flex justify-between"><span className="text-slate-400">After-tax value</span><span className="text-slate-200">{isLoading ? "…" : fmt(row.afterTax)}</span></div>
+                              {(row.cashedOut ?? 0) > 0 && (
+                                <div className="flex justify-between"><span className="text-slate-400">Sold (cash received)</span><span className="text-slate-200">{fmt(row.cashedOut ?? 0)}</span></div>
+                              )}
                             </div>
                             <p className="text-[9px] text-slate-500 mt-1.5">{row.note}</p>
+                            {row.soldNote && <p className="text-[9px] text-amber-300/70 mt-1">{row.soldNote}.</p>}
                           </div>
                         ))}
                       </div>
