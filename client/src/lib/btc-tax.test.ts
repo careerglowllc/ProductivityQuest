@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COINBASE_SALES, coinbaseBtcTax, coinbaseSalesSummary } from "./btc-tax";
+import { COINBASE_SALES, coinbaseBtcTax, coinbaseSalesSummary, ledgerBtcTax } from "./btc-tax";
 
 test("the sale brings in what Coinbase paid out and is costed from the oldest Coinbase lots first", () => {
   const s = coinbaseSalesSummary();
@@ -12,13 +12,23 @@ test("the sale brings in what Coinbase paid out and is costed from the oldest Co
   assert.ok(Math.abs(s.realizedGain - (s.proceeds - s.costBasisSold)) < 1e-6);
 });
 
-test("what is left in Coinbase keeps the cost of the part of the last lot that was not sold", () => {
-  const left = coinbaseBtcTax(0.01092677, 51559);
-  assert.ok(Math.abs(left.costBasis - 698.94) < 1);
+// Tracked Ledger lots (0.9693134 BTC) that moved to Coinbase on 2026-12-03.
+const LEDGER_BTC = 0.9693134;
+const LEDGER_COST = 50070.32;
+
+test("Coinbase keeps what was left of the last lot and also holds the lots that came over from the Ledger", () => {
+  const coinbase = coinbaseBtcTax(0.010246 + LEDGER_BTC, 51559);
+  assert.ok(Math.abs(coinbase.costBasis - (655.37 + LEDGER_COST)) < 1);
 });
 
-test("cost of what was sold plus what is left is what was originally put in", () => {
+test("cost of what was sold plus what is on Coinbase now is everything originally put into both wallets", () => {
   const s = coinbaseSalesSummary();
-  const left = coinbaseBtcTax(0.010246, 51559);
-  assert.ok(Math.abs(s.costBasisSold + left.costBasis - (191.13 + 3000 + 2000 + 5000 + 5000 + 7000 + 6000)) < 0.5);
+  const coinbase = coinbaseBtcTax(0.010246 + LEDGER_BTC, 51559);
+  assert.ok(Math.abs(s.costBasisSold + coinbase.costBasis - (191.13 + 3000 + 2000 + 5000 + 5000 + 7000 + 6000 + LEDGER_COST)) < 1);
+});
+
+test("the Ledger has nothing left after the move", () => {
+  const ledger = ledgerBtcTax(0, 51559);
+  assert.equal(ledger.grossValue, 0);
+  assert.equal(ledger.costBasis, 0);
 });

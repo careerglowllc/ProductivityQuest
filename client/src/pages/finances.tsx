@@ -1371,6 +1371,22 @@ export default function Finances() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // One-time migration: Dec 3 2026 — all BTC on the Ledger moved to Coinbase (Ledger 1 → 0; Coinbase 0.01092677 → 1.01092677).
+  // Forces the values on all devices. The matching lot move is in btc-tax.ts.
+  useEffect(() => {
+    try {
+      const MIGRATION_KEY = "nw-migration-20261203-ledger-to-coinbase";
+      if (!localStorage.getItem(MIGRATION_KEY)) {
+        localStorage.setItem("nw-btc", "0");
+        localStorage.setItem("nw-coinbase-btc", "1.01092677");
+        localStorage.setItem(MIGRATION_KEY, "1");
+        setBtcHoldings(0);
+        setCoinbaseBtcHoldings(1.01092677);
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Resizable table columns: [Item, Category, Monthly, Annual, Recur, Actions]
   const [colWidths, setColWidths] = useState<number[]>([320, 160, 110, 110, 150, 48]);
   const resizingCol = useRef<{ idx: number; startX: number; startW: number } | null>(null);
@@ -1380,10 +1396,10 @@ export default function Finances() {
 
   // Net Worth holdings (persisted in localStorage, defaults set for alexbaer321@gmail.com)
   const [btcHoldings, setBtcHoldings] = useState<number>(() => {
-    try { return parseFloat(localStorage.getItem("nw-btc") || "1"); } catch { return 1; }
+    try { return parseFloat(localStorage.getItem("nw-btc") || "0"); } catch { return 0; }
   });
   const [coinbaseBtcHoldings, setCoinbaseBtcHoldings] = useState<number>(() => {
-    try { return parseFloat(localStorage.getItem("nw-coinbase-btc") || "0.01092677"); } catch { return 0.01092677; }
+    try { return parseFloat(localStorage.getItem("nw-coinbase-btc") || "1.01092677"); } catch { return 1.01092677; }
   });
   const [vtsaxHoldings, setVtsaxHoldings] = useState<number>(() => {
     try { return parseFloat(localStorage.getItem("nw-vtsax") || "146.857"); } catch { return 146.857; }
@@ -6645,7 +6661,7 @@ export default function Finances() {
 
               const compareRows = [
                 { key: "ibit", label: "🌿 IBIT (Roth IRA)", cardClass: "border-emerald-500/30", labelClass: "text-emerald-300", current: ibitCurrentValue, afterTax: ibitAfterTaxValue, costBasis: ibitCostBasis, note: "cost basis is an estimate — Roth IRA doesn't track IBIT separately from VTSAX" },
-                { key: "coinbase", label: "🔵 Coinbase", cardClass: "border-orange-500/30", labelClass: "text-orange-300", current: coinbaseValue, cashedOut: coinbaseSales.proceeds, afterTax: coinbaseTax.afterTaxValue, costBasis: coinbaseTax.costBasis + coinbaseSales.costBasisSold, note: "real cost basis from your Coinbase purchase history", soldNote: `Includes ${coinbaseSales.btcSold.toFixed(8)} BTC you sold on Dec 3 2026: ${fmt(coinbaseSales.proceeds)} received for ${fmt(coinbaseSales.costBasisSold)} of cost (${coinbaseSales.realizedGain >= 0 ? "+" : "-"}${fmt(Math.abs(coinbaseSales.realizedGain))} realized, after fees)` },
+                { key: "coinbase", label: "🔵 Coinbase", cardClass: "border-orange-500/30", labelClass: "text-orange-300", current: coinbaseValue, cashedOut: coinbaseSales.proceeds, afterTax: coinbaseTax.afterTaxValue, costBasis: coinbaseTax.costBasis + coinbaseSales.costBasisSold, note: "real cost basis from your Coinbase + Ledger purchase history (the Ledger BTC was moved here Dec 3 2026)", soldNote: `Includes ${coinbaseSales.btcSold.toFixed(8)} BTC you sold on Dec 3 2026: ${fmt(coinbaseSales.proceeds)} received for ${fmt(coinbaseSales.costBasisSold)} of cost (${coinbaseSales.realizedGain >= 0 ? "+" : "-"}${fmt(Math.abs(coinbaseSales.realizedGain))} realized, after fees)` },
                 { key: "wallet", label: "₿ BTC Wallet", cardClass: "border-yellow-500/30", labelClass: "text-yellow-300", current: btcValue, afterTax: ledgerTax.afterTaxValue, costBasis: ledgerTax.costBasis, note: "real cost basis from your Coinbase + Ledger purchase history" },
               ];
               // Money from BTC that was sold counts as part of what the investment is "worth" (see btc-tax.ts COINBASE_SALES),

@@ -94,7 +94,7 @@ function applySales(lots: BtcLot[], sales: BtcSale[]): { remaining: BtcLot[]; su
 }
 
 const COINBASE_AFTER_SALES = applySales(COINBASE_LOTS_BEFORE_SALES, COINBASE_SALES);
-const COINBASE_LOTS: BtcLot[] = COINBASE_AFTER_SALES.remaining;
+
 
 /**
  * What Coinbase sales brought in and what that BTC originally cost. Return calculations add this to the
@@ -104,8 +104,9 @@ export function coinbaseSalesSummary(): BtcSalesSummary {
   return COINBASE_AFTER_SALES.summary;
 }
 
-// FIFO-remaining Ledger (cold-storage hardware wallet) lots as of 2026-09-20.
-const LEDGER_LOTS: BtcLot[] = [
+// FIFO-remaining Ledger (cold-storage hardware wallet) lots as of 2026-09-20, before everything on it was
+// moved to Coinbase on 2026-12-03.
+const LEDGER_LOTS_BEFORE_TRANSFER: BtcLot[] = [
   { date: "2022-04-18", btc: 0.0028074, costBasis: 115.77 },
   { date: "2022-04-29", btc: 0.0216, costBasis: 850 },
   { date: "2022-05-01", btc: 0.0216, costBasis: 850 },
@@ -130,6 +131,12 @@ const LEDGER_LOTS: BtcLot[] = [
   { date: "2026-02-01", btc: 0.0626, costBasis: 5000 },
   { date: "2026-02-09", btc: 0.038856, costBasis: 2808.87 },
 ];
+
+// A transfer between your own wallets isn't a sale: the lots keep their purchase dates and cost basis and
+// simply change wallet. On 2026-12-03 (after the Coinbase sale above) all Ledger BTC was moved to Coinbase.
+const byDate = (a: BtcLot, b: BtcLot) => a.date.localeCompare(b.date);
+const COINBASE_LOTS: BtcLot[] = [...COINBASE_AFTER_SALES.remaining, ...LEDGER_LOTS_BEFORE_TRANSFER].sort(byDate);
+const LEDGER_LOTS: BtcLot[] = [];
 
 const LTCG_RATE = 0.15;
 const ORDINARY_RATE = 0.24; // short-term gains taxed as ordinary income
