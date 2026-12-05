@@ -178,18 +178,22 @@ test("focus: overdue and due today are in", () => {
   assert.equal(focusBand({ dueDate: day(0) }, now), "urgent");
 });
 
-test("focus: a start date that has arrived is in, today or earlier", () => {
+test("focus: only a start date of today counts; an earlier one does not bring a quest in by itself", () => {
   assert.equal(focusBand({ startDate: day(0), dueDate: day(40) }, now), "today");
-  assert.equal(focusBand({ startDate: day(-6) }, now), "today");
+  assert.equal(focusBand({ startDate: day(0) }, now), "today");
+  assert.equal(focusBand({ startDate: day(-6) }, now), null);
+  assert.equal(focusBand({ startDate: day(-1), dueDate: day(9), importance: "Pareto" }, now), null);
 });
 
-test("focus: due tomorrow through 7 days out only counts when high priority", () => {
-  for (const offset of [1, 4, 7]) {
-    assert.equal(focusBand({ dueDate: day(offset), importance: "High" }, now), "coming-up", `day ${offset}`);
-    assert.equal(focusBand({ dueDate: day(offset), importance: "Medium" }, now), null, `day ${offset} medium`);
-    assert.equal(focusBand({ dueDate: day(offset) }, now), null, `day ${offset} no importance`);
+test("focus: only a high-priority quest due tomorrow comes up; work due a few days or a week out stays off", () => {
+  assert.equal(focusBand({ dueDate: day(1), importance: "High" }, now), "coming-up");
+  assert.equal(focusBand({ dueDate: day(1), importance: "Medium" }, now), null, "medium tomorrow");
+  assert.equal(focusBand({ dueDate: day(1) }, now), null, "no importance tomorrow");
+  for (const offset of [2, 4, 7, 8]) {
+    for (const importance of ["Pareto", "High", "Med-High", "Medium"]) {
+      assert.equal(focusBand({ dueDate: day(offset), importance }, now), null, `day ${offset} ${importance}`);
+    }
   }
-  assert.equal(focusBand({ dueDate: day(8), importance: "Pareto" }, now), null, "8 days out is beyond the week");
 });
 
 test("focus: undated quests and future starts are out, even if high priority", () => {
@@ -199,8 +203,10 @@ test("focus: undated quests and future starts are out, even if high priority", (
   assert.equal(focusBand({ startDate: day(1) }, now), null);
 });
 
-test("focus: a quest that has started and is also due soon counts as starting today, not coming up", () => {
-  assert.equal(focusBand({ startDate: day(-1), dueDate: day(3), importance: "High" }, now), "today");
+test("focus: a quest that started earlier and is due tomorrow is coming up when high priority, and out when due later", () => {
+  assert.equal(focusBand({ startDate: day(-1), dueDate: day(1), importance: "High" }, now), "coming-up");
+  assert.equal(focusBand({ startDate: day(-1), dueDate: day(3), importance: "High" }, now), null);
+  assert.equal(focusBand({ startDate: day(0), dueDate: day(1), importance: "High" }, now), "today", "starting today wins over coming up");
 });
 
 test("focus: unreadable dates are ignored", () => {
@@ -215,6 +221,9 @@ test("Smart Focus is not a sorted copy of everything: only qualifying quests app
     q("due tomorrow, high", { dueDate: day(1), importance: "High" }),
     q("due tomorrow, medium", { dueDate: day(1), importance: "Medium" }),
     q("due in 5 days, low", { dueDate: day(5), importance: "Low" }),
+    q("due in 3 days, high", { dueDate: day(3), importance: "High" }),
+    q("started last week, due in 4 days", { startDate: day(-7), dueDate: day(4), importance: "Pareto" }),
+    q("started last week, undated", { startDate: day(-7) }),
     q("undated", {}),
     q("legacy, due next month", { dueDate: day(30) }),
     q("starts next week", { startDate: day(6) }),
@@ -232,7 +241,7 @@ test("Smart Focus empties once today's work is done: nothing left means nothing 
 
 test("Smart Focus order: urgent, then starting today, then coming up", () => {
   const names = focusNames([
-    q("coming up", { dueDate: day(2), importance: "High" }),
+    q("coming up", { dueDate: day(1), importance: "High" }),
     q("starts today", { startDate: day(0) }),
     q("urgent", { dueDate: day(0) }),
   ]);
@@ -250,24 +259,24 @@ test("Smart Focus order within a group: urgent by deadline then importance; toda
   assert.deepEqual(urgent, ["overdue, low", "due today, high", "due today, low"]);
 
   const today = focusNames([
-    q("started today, high", { startDate: day(0), importance: "High" }),
-    q("started 5 days ago, low", { startDate: day(-5), importance: "Low" }),
     q("started today, low", { startDate: day(0), importance: "Low" }),
+    q("started today, high", { startDate: day(0), importance: "High" }),
+    q("started today, medium", { startDate: day(0), importance: "Medium" }),
   ]);
-  assert.deepEqual(today, ["started 5 days ago, low", "started today, high", "started today, low"]);
+  assert.deepEqual(today, ["started today, high", "started today, medium", "started today, low"]);
 
   const coming = focusNames([
-    q("in 6 days", { dueDate: day(6), importance: "Pareto" }),
-    q("in 2 days", { dueDate: day(2), importance: "Med-High" }),
+    q("tomorrow, med-high", { dueDate: day(1), importance: "Med-High" }),
+    q("tomorrow, pareto", { dueDate: day(1), importance: "Pareto" }),
   ]);
-  assert.deepEqual(coming, ["in 2 days", "in 6 days"]);
+  assert.deepEqual(coming, ["tomorrow, pareto", "tomorrow, med-high"]);
 });
 
 test("Smart Focus is capped, and the cap trims the least pressing quests first", () => {
   const many = [
     ...Array.from({ length: 4 }, (_, i) => q(`urgent ${i}`, { dueDate: day(0) })),
     ...Array.from({ length: 4 }, (_, i) => q(`today ${i}`, { startDate: day(0) })),
-    ...Array.from({ length: 4 }, (_, i) => q(`coming ${i}`, { dueDate: day(3), importance: "High" })),
+    ...Array.from({ length: 4 }, (_, i) => q(`coming ${i}`, { dueDate: day(1), importance: "High" })),
   ];
   const result = smartFocus(many, now, 6);
   assert.equal(result.shown, 6);
@@ -296,9 +305,9 @@ test("Smart Focus leaves reminders out, whatever their dates, and the rest still
     q("reminder starting today", { questType: "reminder", startDate: day(0) }),
     q("high reminder due tomorrow", { questType: "reminder", dueDate: day(1), importance: "High" }),
     q("urgent deadline", { questType: "deadline", dueDate: day(0) }),
-    q("started task", { questType: "general", startDate: day(-1) }),
+    q("task starting today", { questType: "general", startDate: day(0) }),
   ]);
-  assert.deepEqual(names, ["urgent deadline", "started task"]);
+  assert.deepEqual(names, ["urgent deadline", "task starting today"]);
   assert.equal(smartFocus([q("r", { questType: "reminder", dueDate: day(0) })], now).total, 0);
 });
 

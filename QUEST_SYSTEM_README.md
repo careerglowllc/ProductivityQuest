@@ -81,16 +81,17 @@ Smart Focus answers "what should I work on today?". It is **not** a sorted copy 
 | Group | A quest is in it when | Sorted by |
 |-------|-----------------------|-----------|
 | **Urgent** | Overdue, or due today | Nearest due date, then importance, then start date |
-| **Starting today** | Its start date has arrived (today or earlier) and it isn't already Urgent | Earliest start, then importance, then due date |
-| **Coming up** | Due tomorrow through the next **7 days**, **and** importance is Med-High, High or Pareto | Nearest due date, then importance |
+| **Starting today** | Its start date is **today** and it isn't already Urgent | Importance, then due date |
+| **Coming up** | Due **tomorrow**, **and** importance is Med-High, High or Pareto | Nearest due date, then importance |
 
-A quest that has started **and** is due soon is shown as *Starting today*, not *Coming up*.
+A quest that starts today **and** is due tomorrow is shown as *Starting today*, not *Coming up*. Today's work comes first, so work due a few days or a week out stays off Smart Focus until its day gets closer.
 
 ### What is left out
 - Quests with **no due date and no start date** (nothing to act on).
 - Quests whose **start date is still ahead**, even if high priority.
-- Quests due in the coming week that are **not** high priority (Medium, Med-Low, Low or none).
-- Quests due **more than 7 days** away.
+- Quests whose **start date is in the past** but that are not due today or tomorrow: an earlier start date does not bring a quest in by itself.
+- Quests due tomorrow that are **not** high priority (Medium, Med-Low, Low or none).
+- Quests due **2 or more days** away, whatever their priority.
 - **Reminders**, whatever their dates.
 - Completed quests.
 
@@ -100,9 +101,9 @@ Everything left out is still reachable through **All**, **Upcoming**, **Today**,
 flowchart TD
     A[Open quest, not a reminder] --> B{Overdue or due today?}
     B -- yes --> U[Urgent]
-    B -- no --> C{Start date reached?}
+    B -- no --> C{Start date is today?}
     C -- yes --> S[Starting today]
-    C -- no --> D{Due within 7 days<br/>AND Med-High or above?}
+    C -- no --> D{Due tomorrow<br/>AND Med-High or above?}
     D -- yes --> W[Coming up]
     D -- no --> X[Not in Smart Focus]
 ```
@@ -239,7 +240,7 @@ All numbers live in `shared/quest-schedule.ts`:
 | Constant | Value | Effect |
 |----------|-------|--------|
 | `SMART_FOCUS_CAP` | 10 | Maximum quests in Smart Focus |
-| `COMING_UP_DAYS` | 7 | How far ahead a high-priority due date counts |
+| `COMING_UP_DAYS` | 1 | How far ahead a high-priority due date counts (1 = due tomorrow) |
 | `URGENT_WINDOW_DAYS` | 3 | Window used by the dashboard top-tasks "not started yet" rule |
 | `THIS_WEEK_DAYS` | 7 | Window used by that same rule |
 

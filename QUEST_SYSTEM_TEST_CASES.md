@@ -173,17 +173,17 @@ Seed quests (all open, type General unless stated) for these cases. Smart Focus 
 ### TC-QS-029: Overdue and due today are Urgent
 **Expected:** A and B appear under **Urgent**, A first (nearest/oldest due date). **[auto]**
 
-### TC-QS-030: Start reached is Starting today
+### TC-QS-030: Starts today is Starting today
 **Expected:** C appears under **Starting today**. **[auto]**
 
-### TC-QS-031: High priority due within a week is Coming up
+### TC-QS-031: High priority due tomorrow is Coming up
 **Expected:** D appears under **Coming up**. **[auto]**
 
 ### TC-QS-032: Medium priority due tomorrow is excluded
 **Expected:** E is not in Smart Focus but is in **All**. **[auto]**
 
-### TC-QS-033: Due beyond 7 days is excluded
-**Expected:** F (due in 8 days) is not in Smart Focus, even at Pareto. **[auto]**
+### TC-QS-033: Due beyond tomorrow is excluded
+**Expected:** F (due in 8 days) is not in Smart Focus, even at Pareto, and neither is a High quest due in 2 to 7 days or one that started last week and is due in 4 days. **[auto]**
 
 ### TC-QS-034: Undated quests are excluded
 **Expected:** G is not in Smart Focus. **[auto]**

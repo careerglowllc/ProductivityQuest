@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rankFocus, eligibleFocus, protectedFocus, emptyFocusMemory, focusSignals, focusWorkload, isRoutine, DEFAULT_FOCUS_TUNING, focusStances, focusActionLabel, workFilterStep, workFilterOf, isWeekendDay, APPLE_WEEKDAY_PROFILE, focusOrderShifts, focusGroup, focusBaselineScore, type FocusAction, type FocusQuest, type FocusMemory } from "./smart-focus-ai";
-const day = "2026-10-12";
+const day = "2026-10-12", tomorrow = "2026-10-13";
 const task = (id: number, extra: Partial<FocusQuest> = {}): FocusQuest => ({ id, title: `Task ${id}`, ...extra });
 test("all urgent and start-today tasks survive the cap and hostile AI advice", () => {
   const quests = Array.from({ length: 15 }, (_, i) => task(i + 1, { dueDate: day }));
@@ -12,21 +12,21 @@ test("all urgent and start-today tasks survive the cap and hostile AI advice", (
   assert.ok(result.ids.includes(1)); assert.ok(result.ids.includes(30)); assert.ok(!result.ids.includes(31));
 });
 test("future starts, reminders, completed and recycled tasks cannot be added by AI", () => {
-  const quests = [task(1, { startDate: "2026-10-13", importance: "Pareto" }), task(2, { questType: "reminder", dueDate: day }),
-    task(3, { completed: true, dueDate: day }), task(4, { recycled: true, dueDate: day }), task(5, { importance: "High" })];
+  const quests = [task(1, { startDate: tomorrow, dueDate: tomorrow, importance: "Pareto" }), task(2, { questType: "reminder", dueDate: day }),
+    task(3, { completed: true, dueDate: day }), task(4, { recycled: true, dueDate: day }), task(5, { importance: "High", dueDate: tomorrow })];
   const advice = quests.map(q => ({ taskId: q.id, include: true, score: 100, reason: "Include" }));
   assert.deepEqual(rankFocus(quests, day, emptyFocusMemory(), advice).ids, [5]);
   assert.equal(eligibleFocus(task(6, { startDate: "2026-10-20", dueDate: day }), day), true);
 });
-test("AI can include undated work; dismissal is temporary and undoable", () => {
-  const memory = emptyFocusMemory(), quests = [task(1)];
+test("AI can include work due tomorrow; dismissal is temporary and undoable", () => {
+  const memory = emptyFocusMemory(), quests = [task(1, { dueDate: tomorrow })];
   const advice = [{ taskId: 1, include: true, score: 80, reason: "User explained its importance." }];
   const result = rankFocus(quests, day, memory, advice);
   assert.deepEqual(result.ids, [1]);
   assert.equal(result.reasons[1], "User explained its importance.");
   memory.dismissals.push({ taskId: 1, taskTitle: "Task", day });
   assert.deepEqual(rankFocus(quests, day, memory, advice).ids, []);
-  assert.deepEqual(rankFocus(quests, day, memory).ids, [], "dismissed work is not topped up either");
+  assert.deepEqual(rankFocus(quests, day, memory).ids, [], "dismissed work stays out without the AI too");
   assert.deepEqual(rankFocus(quests, "2026-10-13", memory, advice).ids, [1]);
 });
 test("implicit evidence counts distinct days, expires, never hides a task permanently", () => {
@@ -34,7 +34,7 @@ test("implicit evidence counts distinct days, expires, never hides a task perman
   memory.dismissals = ["2026-10-08", "2026-10-08", "2026-10-09", "2026-10-10", "2026-08-01"]
     .map(day => ({ taskId: 1, taskTitle: "Task", day }));
   assert.equal(focusSignals(memory, day)[0].days, 3);
-  const result = rankFocus([task(1, { importance: "High" }), task(2, { importance: "High" })], day, memory);
+  const result = rankFocus([task(1, { importance: "High", dueDate: tomorrow }), task(2, { importance: "High", dueDate: tomorrow })], day, memory);
   assert.deepEqual(result.ids, [2, 1]);
   assert.match(result.reasons[1], /3 distinct days/);
   assert.equal(protectedFocus(task(1, { startDate: day }), day), true);
@@ -43,15 +43,18 @@ test("explicit feedback may exclude non-protected work, never due-today work", (
   const memory = emptyFocusMemory();
   memory.preferences = [1, 2].map(taskId => ({ id: String(taskId), taskId, taskTitle: "Task", text: "Do not recommend this today.", createdAt: day }));
   const advice = [1, 2].map(taskId => ({ taskId, include: false, score: -100, reason: "User requested deferral." }));
-  const result = rankFocus([task(1, { importance: "High" }), task(2, { dueDate: day })], day, memory, advice);
+  const result = rankFocus([task(1, { importance: "High", dueDate: tomorrow }), task(2, { dueDate: day })], day, memory, advice);
   assert.deepEqual(result.ids, [2]);
 });
 
 // ── Workload-aware focus: a busy day makes room by holding back optional low-priority quests ──
 const committed = (count: number, minutes: number, high: number, firstId = 1) =>
   Array.from({ length: count }, (_, i) => task(firstId + i, { dueDate: day, duration: minutes, importance: i < high ? "High" : "Medium" }));
-// Optional work: its start date has passed, so it is eligible but not committed for today.
-const optional = (id: number, importance: string, extra: Partial<FocusQuest> = {}) => task(id, { startDate: "2026-10-10", importance, ...extra });
+// Optional work: due tomorrow, so it is eligible but not committed for today; it needs high priority or the AI's include.
+const optional = (id: number, importance: string, extra: Partial<FocusQuest> = {}) => task(id, { dueDate: tomorrow, importance, ...extra });
+const advise = (quests: FocusQuest[]) => quests.map(q => ({ taskId: q.id, include: true, score: focusBaselineScore(q, undefined, day), reason: "Include" }));
+const rankWith = (quests: FocusQuest[], tuning?: typeof DEFAULT_FOCUS_TUNING) =>
+  rankFocus(quests, day, emptyFocusMemory(), advise(quests.filter(q => !protectedFocus(q, day))), tuning);
 const listedExtras = (ids: number[]) => ids.filter(id => id > 100);
 
 test("workload level is measured from what is due or starting today", () => {
@@ -88,7 +91,7 @@ test("routine quests are the ones that repeat", () => {
 
 test("a light day keeps every low-priority extra", () => {
   const quests = [...committed(2, 30, 0), ...[101, 102, 103, 104, 105, 106].map(id => optional(id, "Low"))];
-  const result = rankFocus(quests, day, emptyFocusMemory());
+  const result = rankWith(quests);
   assert.equal(result.workload?.level, "light");
   assert.equal(listedExtras(result.ids).length, 6);
   assert.equal(result.heldBack, 0);
@@ -97,7 +100,7 @@ test("a light day keeps every low-priority extra", () => {
 
 test("a full day lists only a few low-priority extras", () => {
   const quests = [...committed(5, 30, 2), ...[101, 102, 103, 104, 105, 106, 107].map(id => optional(id, "Low"))];
-  const result = rankFocus(quests, day, emptyFocusMemory());
+  const result = rankWith(quests);
   assert.equal(result.workload?.level, "normal");
   assert.equal(listedExtras(result.ids).length, DEFAULT_FOCUS_TUNING.lowPriorityExtras.normal);
   assert.equal(result.heldBack, 3);
@@ -108,7 +111,7 @@ test("a full day lists only a few low-priority extras", () => {
 test("a busy day lists fewer low-priority extras and no routines", () => {
   const quests = [...committed(7, 60, 2),
     ...[101, 102, 103].map(id => optional(id, "Low")), ...[104, 105].map(id => optional(id, "Low", { recurType: "daily" }))];
-  const result = rankFocus(quests, day, emptyFocusMemory());
+  const result = rankWith(quests);
   assert.equal(result.workload?.level, "busy");
   assert.deepEqual(listedExtras(result.ids).sort(), [101, 102]);
   assert.equal(result.heldBack, 3);
@@ -116,8 +119,8 @@ test("a busy day lists fewer low-priority extras and no routines", () => {
 });
 
 test("a heavy day lists no low-priority extras, but still lists high-priority work", () => {
-  const quests = [...committed(6, 90, 3), ...[101, 102, 103].map(id => optional(id, "Low")), optional(110, "Pareto", { startDate: undefined })];
-  const result = rankFocus(quests, day, emptyFocusMemory());
+  const quests = [...committed(6, 90, 3), ...[101, 102, 103].map(id => optional(id, "Low")), optional(110, "Pareto")];
+  const result = rankWith(quests);
   assert.equal(result.workload?.level, "heavy");
   assert.deepEqual(listedExtras(result.ids), [110]);
   assert.equal(result.heldBack, 3);
@@ -128,11 +131,11 @@ test("when slots are limited, routines and non-deadline quests go first to the b
   const quests = [...committed(5, 30, 2),
     ...[201, 202, 203, 204, 205].map(id => optional(id, "Low", { recurType: "weekly" })),
     optional(101, "Low"), optional(102, "Low")];
-  const ids = rankFocus(quests, day, emptyFocusMemory()).ids;
+  const ids = rankWith(quests).ids;
   assert.ok(ids.includes(101) && ids.includes(102), "non-routine quests take slots first");
   assert.equal(ids.filter(id => id > 200).length, 2, "routines fill only what is left");
   const tight = { ...DEFAULT_FOCUS_TUNING, lowPriorityExtras: { light: 1, normal: 1, busy: 1, heavy: 1 } };
-  const picked = rankFocus([...committed(2, 30, 0), optional(101, "Low"), optional(102, "Low", { questType: "deadline" })], day, emptyFocusMemory(), undefined, tight).ids;
+  const picked = rankWith([...committed(2, 30, 0), optional(101, "Low"), optional(102, "Low", { questType: "deadline" })], tight).ids;
   assert.deepEqual(listedExtras(picked), [102], "a deadline quest beats a general one");
 });
 
@@ -165,14 +168,14 @@ test("AI advice cannot bring held-back quests back on a heavy day", () => {
 test("limits come from the tuning, so an account can override them later", () => {
   const quests = [...committed(6, 90, 3), ...[101, 102, 103].map(id => optional(id, "Low"))];
   const generous = { ...DEFAULT_FOCUS_TUNING, lowPriorityExtras: { ...DEFAULT_FOCUS_TUNING.lowPriorityExtras, heavy: 2 }, routinesAllowed: { ...DEFAULT_FOCUS_TUNING.routinesAllowed, heavy: true } };
-  assert.equal(listedExtras(rankFocus(quests, day, emptyFocusMemory(), undefined, generous).ids).length, 2);
+  assert.equal(listedExtras(rankWith(quests, generous).ids).length, 2);
   const eager = { ...DEFAULT_FOCUS_TUNING, levelStarts: { normal: 50, busy: 60, heavy: 70 } };
-  assert.equal(rankFocus(quests, day, emptyFocusMemory(), undefined, eager).workload?.level, "light");
-  assert.equal(listedExtras(rankFocus(quests, day, emptyFocusMemory(), undefined, eager).ids).length, 3);
+  assert.equal(rankWith(quests, eager).workload?.level, "light");
+  assert.equal(listedExtras(rankWith(quests, eager).ids).length, 3);
 });
 
 test("a day with nothing committed has no workload pressure and holds nothing back", () => {
-  const result = rankFocus([optional(101, "Low"), optional(102, "Medium")], day, emptyFocusMemory());
+  const result = rankWith([optional(101, "Low"), optional(102, "Medium")]);
   assert.deepEqual(result.workload, { level: "light", pressure: 0, committedMinutes: 0, questCount: 0, highPriorityCount: 0 });
   assert.equal(result.heldBack, 0);
   assert.deepEqual(result.ids.sort(), [101, 102]);
@@ -185,7 +188,7 @@ const withAction = (taskId: number, action: FocusAction, inFocus?: boolean) => {
   return memory;
 };
 
-const fullList = () => Array.from({ length: 10 }, (_, index) => task(index + 10, { importance: "High" }));
+const fullList = () => Array.from({ length: 10 }, (_, index) => task(index + 10, { importance: "High", dueDate: tomorrow }));
 
 test("moving a quest into Smart Focus lists it even when the list is full and nothing else qualifies it", () => {
   const quests = [...fullList(), task(1, { importance: "Low" })];
@@ -196,7 +199,7 @@ test("moving a quest into Smart Focus lists it even when the list is full and no
 });
 
 test("a move into Smart Focus beats the model saying no, and outranks other optional work", () => {
-  const quests = [task(1, { importance: "Low" }), task(2, { importance: "Pareto", startDate: "2026-10-10" })];
+  const quests = [task(1, { importance: "Low" }), task(2, { importance: "Pareto", dueDate: tomorrow })];
   const memory = withAction(1, "include", false);
   const advice = [{ taskId: 1, include: false, score: -100, reason: "Skip" }];
   assert.deepEqual(rankFocus(quests, day, memory, advice).ids, [1, 2]);
@@ -235,7 +238,7 @@ test("a moved-in quest is not cut off by the list cap", () => {
 });
 
 test("taking a quest off Smart Focus removes it, even high-priority work and against the model", () => {
-  const quests = [task(1, { importance: "Pareto" }), task(2, { importance: "High" })];
+  const quests = [task(1, { importance: "Pareto", dueDate: tomorrow }), task(2, { importance: "High", dueDate: tomorrow })];
   const advice = quests.map(q => ({ taskId: q.id, include: true, score: 100, reason: "Include" }));
   assert.deepEqual(rankFocus(quests, day, withAction(1, "exclude", true), advice).ids, [2]);
 });
@@ -260,14 +263,15 @@ test("moving a taken-off quest back in brings overdue work back", () => {
 
 test("keeping a quest in Smart Focus protects it from being held back and is explained", () => {
   const heavy = committed(6, 90, 3);
-  const result = rankFocus([...heavy, task(150, { importance: "Low", startDate: "2026-10-10" }), task(151, { importance: "Low", startDate: "2026-10-10" })], day, withAction(150, "keep", true));
+  const extras = [task(150, { importance: "Low", dueDate: tomorrow }), task(151, { importance: "Low", dueDate: tomorrow })];
+  const result = rankFocus([...heavy, ...extras], day, withAction(150, "keep", true), advise(extras));
   assert.ok(result.ids.includes(150));
   assert.ok(!result.ids.includes(151));
   assert.equal(result.reasons[150], "You confirmed this belongs in Smart Focus.");
 });
 
 test("keeping a quest out only nudges its order; it is not a hard exclusion", () => {
-  const quests = [task(1, { importance: "High", startDate: "2026-10-10" }), task(2, { importance: "High", startDate: "2026-10-10" })];
+  const quests = [task(1, { importance: "High", dueDate: tomorrow }), task(2, { importance: "High", dueDate: tomorrow })];
   assert.deepEqual(rankFocus(quests, day, emptyFocusMemory()).ids, [1, 2]);
   assert.deepEqual(rankFocus(quests, day, withAction(1, "keep", false)).ids, [2, 1]);
 });
@@ -283,7 +287,7 @@ test("older text-only preferences have no action and change nothing by themselve
   const memory = emptyFocusMemory();
   memory.preferences = [{ id: "old", taskId: 1, taskTitle: "Task 1", text: "Context only.", createdAt: day }];
   assert.equal(focusStances(memory).size, 0);
-  assert.deepEqual(rankFocus([task(1, { importance: "High" })], day, memory).ids, [1]);
+  assert.deepEqual(rankFocus([task(1, { importance: "High", dueDate: tomorrow })], day, memory).ids, [1]);
 });
 
 test("each action is described in plain words", () => {
@@ -329,25 +333,26 @@ test("the model never moves a quest across due dates or out of its group", () =>
   const quests = [
     ready(1, { importance: "Low", dueDate: "2026-10-11T00:00:00.000Z" }),
     ready(2, { importance: "Pareto", dueDate: due12 }),
-    ready(3, { importance: "Pareto", dueDate: "2026-10-20T00:00:00.000Z" }),
+    ready(3, { importance: "Pareto", dueDate: "2026-10-13T00:00:00.000Z" }),
     ready(4, { importance: "Pareto", startDate: day }),
   ];
   assert.deepEqual(orderOf(quests, [ask(1, -100), ask(2, 100), ask(3, 100), ask(4, 100)]).slice(0, 2), [1, 2], "overdue, then due today, whatever the scores");
-  assert.deepEqual(orderOf(quests, [ask(1, -100), ask(2, 100), ask(3, 100), ask(4, 100)]), [1, 2, 4, 3], "then starts today, then later dates");
+  assert.deepEqual(orderOf(quests, [ask(1, -100), ask(2, 100), ask(3, 100), ask(4, 100)]), [1, 2, 4, 3], "then starts today, then tomorrow");
 });
 
-test("an earlier due date comes first, and undated work comes after dated work", () => {
+test("an earlier due date comes first, and undated work is not listed at all", () => {
   const quests = [
-    ready(1, { importance: "Pareto" }),
-    ready(2, { importance: "Low", dueDate: "2026-10-20T00:00:00.000Z" }),
-    ready(3, { importance: "Low", dueDate: "2026-10-15T00:00:00.000Z" }),
+    ready(1, { importance: "Pareto", dueDate: "2026-10-13T00:00:00.000Z" }),
+    ready(2, { importance: "Low", dueDate: "2026-10-12T00:00:00.000Z" }),
+    ready(3, { importance: "Low", dueDate: "2026-10-09T00:00:00.000Z" }),
+    ready(4, { importance: "Pareto" }),
   ];
   assert.deepEqual(orderOf(quests), [3, 2, 1]);
 });
 
-test("overdue and due-today come first, then quests starting today, then the rest", () => {
+test("overdue and due-today come first, then quests starting today, then what is due tomorrow", () => {
   const quests = [
-    ready(1, { importance: "Pareto" }),
+    ready(1, { importance: "Pareto", dueDate: "2026-10-13T00:00:00.000Z" }),
     ready(2, { importance: "Low", startDate: day }),
     ready(3, { importance: "Low", dueDate: "2026-10-12T00:00:00.000Z" }),
     ready(4, { importance: "Low", dueDate: "2026-10-10T00:00:00.000Z" }),
@@ -357,14 +362,16 @@ test("overdue and due-today come first, then quests starting today, then the res
 
 test("quests a user moved in still lead their group, ahead of higher importance", () => {
   const memory = { ...emptyFocusMemory(), enabled: true, preferences: [{ id: "p", taskId: 2, taskTitle: "Task 2", text: "wanted", createdAt: "2026-10-12T00:00:00.000Z", action: "include" as const }] };
-  const quests = [ready(1, { importance: "Pareto" }), task(2, { startDate: "2026-10-01", importance: "Low" })];
+  const quests = [ready(1, { importance: "Pareto", dueDate: tomorrow }), task(2, { startDate: "2026-10-01", importance: "Low" })];
   assert.deepEqual(rankFocus(quests, day, memory).ids, [2, 1]);
 });
 
-// ── Keeps refreshing: when the essentials are done there is room, so the next most important quests come in ──
+// ── Smart Focus lists today's work, plus what is due tomorrow when it is high priority or the AI includes it; nothing pads the list ──
 const dueToday = (count: number, firstId = 1) => Array.from({ length: count }, (_, index) => task(firstId + index, { dueDate: `${day}T00:00:00.000Z`, importance: "High" }));
 const backlog = (count: number, firstId = 100) => Array.from({ length: count }, (_, index) => task(firstId + index, { importance: "Low" }));
 const backlogIds = (ids: number[]) => ids.filter(id => id >= 100);
+const inDays = (n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const include = (...ids: number[]) => ids.map(taskId => ({ taskId, include: true, score: 100, reason: "Include" }));
 
 test("a full day of committed work leaves no room, so the backlog stays out", () => {
   const result = rankFocus([...dueToday(12), ...backlog(8)], day, emptyFocusMemory());
@@ -372,63 +379,133 @@ test("a full day of committed work leaves no room, so the backlog stays out", ()
   assert.deepEqual(backlogIds(result.ids), []);
 });
 
-test("finishing the essentials lets the next most important quests in, up to the list size", () => {
-  const all = [...dueToday(12), ...backlog(20)];
+test("finishing the essentials does not let later or undated work in", () => {
+  const later = [task(50, { importance: "High", dueDate: inDays(3) }), task(51, { importance: "Medium", dueDate: inDays(8) }), task(52, { importance: "High", startDate: "2026-10-10", dueDate: inDays(5) })];
+  const all = [...dueToday(12), ...backlog(20), ...later];
   const morning = rankFocus(all, day, emptyFocusMemory());
   const done = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const evening = rankFocus(all.map(q => done.has(q.id) ? { ...q, completed: true } : q), day, emptyFocusMemory());
   assert.equal(morning.workload?.level, "heavy");
   assert.equal(evening.workload?.level, "light");
-  assert.deepEqual(evening.ids.slice(0, 3), [10, 11, 12]);
-  assert.equal(evening.ids.length, 10);
-  assert.equal(backlogIds(evening.ids).length, 7);
-  assert.match(evening.message, /7 more added because your list has room/);
-  assert.equal(evening.reasons[100], "Added because your list has room: the next most important quest.");
+  assert.deepEqual(evening.ids, [10, 11, 12]);
+  assert.equal(evening.total, 3);
+  assert.doesNotMatch(evening.message, /room|added/);
+  assert.deepEqual(rankFocus(all.map(q => ({ ...q, completed: q.id <= 12 })), day, emptyFocusMemory(), include(...all.map(q => q.id))).ids, []);
 });
 
-test("what comes in next follows the same order: earlier due date, then importance", () => {
+test("today's lower-priority work always appears, and later-due work never takes its place", () => {
+  const todays = [task(1, { importance: "High", dueDate: day }), task(2, { importance: "Medium", dueDate: day }), task(3, { importance: "Low", dueDate: day }),
+    task(4, { importance: "Low", dueDate: day }), task(5, { importance: "High", dueDate: day })];
+  const later = [11, 12, 13, 14].map((id, i) => task(id, { importance: i % 2 ? "High" : "Medium", dueDate: inDays([2, 3, 5, 8][i]) }));
+  const yesterday = [21, 22, 23].map((id, i) => task(id, { importance: ["Pareto", "High", "Medium"][i], startDate: "2026-10-11", dueDate: inDays([3, 6, 10][i]) }));
+  const quests = [...later, ...yesterday, ...todays];
+  const morning = rankFocus(quests, day, emptyFocusMemory());
+  assert.deepEqual(morning.ids, [1, 5, 2, 3, 4], "only what is due today, all of it, highest importance first");
+  assert.equal(morning.total, 5);
+  const afterHigh = rankFocus(quests.map(q => q.id === 1 || q.id === 5 ? { ...q, completed: true } : q), day, emptyFocusMemory());
+  assert.deepEqual(afterHigh.ids, [2, 3, 4], "the low-priority work due today stays, and nothing later moves up");
+  assert.equal(afterHigh.total, 3);
+  const everyone = include(...quests.map(q => q.id));
+  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory(), everyone).ids.sort(), [1, 2, 3, 4, 5], "not even when the AI asks for them");
+});
+
+test("high-priority work due tomorrow follows today's work; other tomorrow work needs the AI; 2+ days out never qualifies", () => {
+  const quests = [task(1, { importance: "Low", dueDate: day }), task(2, { importance: "High", dueDate: tomorrow }), task(3, { importance: "Medium", dueDate: tomorrow }),
+    task(4, { importance: "High", dueDate: inDays(2) }), task(5, { importance: "Pareto", dueDate: inDays(7) })];
+  const plain = rankFocus(quests, day, emptyFocusMemory());
+  assert.deepEqual(plain.ids, [1, 2], "a Medium quest due tomorrow is not listed without the AI");
+  assert.equal(plain.reasons[2], "High-priority work due tomorrow.");
+  const asked = rankFocus(quests, day, emptyFocusMemory(), [{ taskId: 3, include: true, score: 10, reason: "" }, { taskId: 4, include: true, score: 100, reason: "Include" }, { taskId: 5, include: true, score: 100, reason: "Include" }]);
+  assert.deepEqual(asked.ids, [1, 2, 3], "the AI brings in what is due tomorrow, but never a quest due in 2 days, even at 100");
+  assert.equal(asked.reasons[3], "Due tomorrow.");
+  assert.equal(rankFocus(quests, day, emptyFocusMemory(), [{ taskId: 3, include: false, score: -50, reason: "Skip" }]).ids.includes(3), false);
+});
+
+test("a start date that is not today brings in nothing by itself; a start today is protected", () => {
   const quests = [
-    task(1, { importance: "Low", dueDate: "2026-12-01T00:00:00.000Z" }),
-    task(2, { importance: "Medium" }),
-    task(3, { importance: "Low", dueDate: "2026-11-01T00:00:00.000Z" }),
-    task(4, { importance: "Low" }),
+    task(1, { startDate: "2026-10-01", dueDate: inDays(5), importance: "Pareto" }), task(2, { startDate: "2026-10-11", dueDate: inDays(9), importance: "Low" }),
+    task(3, { startDate: "2026-10-05", importance: "High" }), task(4, { startDate: tomorrow, dueDate: tomorrow, importance: "High" }),
+    task(5, { startDate: day, dueDate: inDays(9), importance: "Low" }), task(6, { startDate: "2026-10-11", dueDate: tomorrow, importance: "Medium" }),
   ];
-  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory()).ids, [3, 1, 2, 4]);
+  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory()).ids, [5], "starts today is the only listed quest");
+  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory(), include(1, 2, 3, 4, 6)).ids, [5, 6], "the AI can add a started quest due tomorrow, not one that has not started");
+  assert.equal(rankFocus(quests, day, emptyFocusMemory()).protectedCount, 1);
+  assert.equal(rankFocus(quests, day, emptyFocusMemory()).reasons[5], "Protected: starts today.");
+  assert.equal(eligibleFocus(quests[3], day), false);
 });
 
-test("the list never grows past its size or the day's low-priority budget", () => {
-  assert.equal(rankFocus(backlog(30), day, emptyFocusMemory()).ids.length, 10);
+test("with nothing due today or tomorrow the list is empty", () => {
+  const quests = [...backlog(5), task(1, { importance: "Pareto", startDate: "2026-10-01" }), task(2, { importance: "High", dueDate: inDays(2) }), task(3, { importance: "High", dueDate: inDays(30), startDate: "2026-10-01" })];
+  const result = rankFocus(quests, day, emptyFocusMemory(), include(...quests.map(q => q.id)));
+  assert.deepEqual(result.ids, []);
+  assert.equal(result.total, 0);
+  assert.equal(result.protectedCount, 0);
+  assert.equal(result.heldBack, 0);
+  assert.deepEqual(rankFocus([], day, emptyFocusMemory()).ids, []);
+});
+
+test("a user's move in brings in later-due work; the AI's include alone does not", () => {
+  const quests = [task(1, { importance: "Low", dueDate: inDays(8) }), task(2, { importance: "Medium", dueDate: inDays(8), startDate: "2026-10-01" }), task(3, { importance: "Low" })];
+  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory(), include(1, 2, 3)).ids, []);
+  const result = rankFocus(quests, day, withAction(1, "include", false), include(1, 2, 3));
+  assert.deepEqual(result.ids, [1]);
+  assert.equal(result.reasons[1], "You moved this into Smart Focus.");
+  assert.deepEqual(rankFocus(quests, day, withAction(3, "include", false)).ids, [3]);
+});
+
+test("no message or reason talks about room in the list", () => {
+  const scenarios = [
+    rankFocus([...dueToday(12), ...backlog(8)], day, emptyFocusMemory()), rankFocus(backlog(30), day, emptyFocusMemory()), rankFocus([], day, emptyFocusMemory()),
+    rankFocus(dueToday(2), day, emptyFocusMemory(), include(1)), rankWith([...committed(2, 30, 0), optional(101, "Low")]),
+    rankWith([...committed(6, 90, 3), optional(101, "Low"), optional(102, "Low")]),
+  ];
+  for (const result of scenarios) {
+    assert.doesNotMatch(result.message, /room|more added/i);
+    for (const reason of Object.values(result.reasons)) assert.doesNotMatch(reason, /room|Added because/i);
+  }
+});
+
+test("the list is only what qualifies: total is the listed count, however light the day", () => {
+  assert.deepEqual(rankFocus(backlog(30), day, emptyFocusMemory()).ids, []);
+  assert.equal(rankFocus(backlog(30), day, emptyFocusMemory()).total, 0);
   const heavy = committed(6, 90, 3);
   const result = rankFocus([...heavy, ...backlog(20)], day, emptyFocusMemory());
   assert.equal(result.workload?.level, "heavy");
   assert.deepEqual(backlogIds(result.ids), []);
+  const light = rankFocus([...committed(2, 30, 0), ...backlog(20)], day, emptyFocusMemory());
+  assert.equal(light.workload?.level, "light");
+  assert.equal(light.total, 2);
+  assert.equal(light.ids.length, light.total);
 });
 
-test("top-up skips what cannot or should not be listed", () => {
+test("work due tomorrow that cannot or should not be listed stays out", () => {
   const memory = withAction(103, "exclude", true);
   memory.dismissals = [{ taskId: 102, taskTitle: "Task 102", day }];
+  const low = (id: number, extra: Partial<FocusQuest> = {}) => task(id, { importance: "Low", dueDate: tomorrow, ...extra });
   const quests = [
-    task(100, { importance: "Low" }), task(101, { importance: "Low", startDate: "2026-10-20" }), task(102, { importance: "Low" }),
-    task(103, { importance: "Low" }), task(104, { importance: "Low" }), task(105, { importance: "Low", completed: true }),
-    task(106, { importance: "Low", questType: "reminder" }), task(107, { importance: "Low" }),
+    low(100), low(101, { startDate: "2026-10-20" }), low(102), low(103), low(104), low(105, { completed: true }),
+    low(106, { questType: "reminder" }), low(107), low(108, { recycled: true }),
   ];
-  const advice = [{ taskId: 104, include: false, score: -50, reason: "Skip" }];
+  const advice = [...include(100, 101, 102, 103, 105, 106, 107, 108), { taskId: 104, include: false, score: -50, reason: "Skip" }];
   assert.deepEqual(rankFocus(quests, day, memory, advice).ids.sort(), [100, 107]);
 });
 
-test("routines are only topped up on days that allow them", () => {
-  const quests = [task(100, { importance: "Low", recurType: "Weekly" }), task(101, { importance: "Low" })];
-  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory()).ids.sort(), [100, 101]);
+test("routines due tomorrow are listed only on days that allow them", () => {
+  const quests = [task(100, { importance: "Low", recurType: "Weekly", dueDate: tomorrow }), task(101, { importance: "Low", dueDate: tomorrow })];
+  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory(), include(100, 101)).ids.sort(), [100, 101]);
   const tuning = { ...DEFAULT_FOCUS_TUNING, routinesAllowed: { light: false, normal: false, busy: false, heavy: false } };
-  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory(), undefined, tuning).ids, [101]);
+  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory(), include(100, 101), tuning).ids, [101]);
 });
+
 
 // ── Work-filter weighting: Apple counts a level higher on weekdays and a level lower on weekends ──
 const MONDAY = "2026-10-12", FRIDAY = "2026-10-16", SATURDAY = "2026-10-17", SUNDAY = "2026-10-18";
 const appleMemory = (): FocusMemory => ({ ...emptyFocusMemory(), profile: APPLE_WEEKDAY_PROFILE });
+// Work-filter fixtures are due on MONDAY (protected); rankOn moves them to the day being ranked.
 const started = (id: number, workFilter: string, importance = "Medium", extra: Partial<FocusQuest> = {}) =>
-  task(id, { startDate: "2026-10-01", importance, businessWorkFilter: workFilter, ...extra });
-const rankOn = (quests: FocusQuest[], onDay: string, memory = appleMemory()) => rankFocus(quests, onDay, memory);
+  task(id, { dueDate: MONDAY, importance, businessWorkFilter: workFilter, ...extra });
+const rankOn = (quests: FocusQuest[], onDay: string, memory = appleMemory()) =>
+  rankFocus(quests.map(q => q.dueDate === MONDAY ? { ...q, dueDate: onDay } : q), onDay, memory);
 
 test("the preloaded profile weights Apple up on every weekday", () => {
   const quests = [started(1, "General"), started(2, "MW"), started(3, "Apple"), started(4, "GPR")];
@@ -441,7 +518,7 @@ test("on weekends Apple counts for less than the other work filters", () => {
 });
 
 test("the weight is a level, not an override: due date and bigger importance gaps still win", () => {
-  const quests = [started(1, "Apple", "Low"), started(2, "General", "Medium"), started(3, "General", "High"), started(4, "Apple", "Medium", { dueDate: "2026-12-01T00:00:00.000Z" })];
+  const quests = [started(1, "Apple", "Low"), started(2, "General", "Medium"), started(3, "General", "High"), started(4, "Apple", "Medium", { dueDate: "2026-10-05T00:00:00.000Z" })];
   assert.deepEqual(rankOn(quests, MONDAY).ids, [4, 3, 2, 1]);
   const sameDay = [started(1, "General", "Med-High"), started(2, "Apple", "Medium")];
   assert.deepEqual(rankOn(sameDay, MONDAY).ids, [1, 2], "a tie on weighted importance falls to the usual tie-break");
@@ -455,7 +532,7 @@ test("with no profile, work filters change nothing", () => {
 
 test("the older Apple flag and loose spelling both count as Apple", () => {
   assert.equal(workFilterOf({ apple: true, businessWorkFilter: "General" }), "Apple");
-  const quests = [started(1, "General"), task(2, { startDate: "2026-10-01", importance: "Medium", apple: true }), started(3, " apple ")];
+  const quests = [started(1, "General"), task(2, { dueDate: MONDAY, importance: "Medium", apple: true }), started(3, " apple ")];
   assert.deepEqual(rankOn(quests, MONDAY).ids, [2, 3, 1]);
 });
 
@@ -481,8 +558,8 @@ test("an Apple quest says why it moved: counts for more on weekdays, for less on
 
 test("a weighted-up Apple quest also counts as high priority, so a busy day does not hold it back", () => {
   const heavy = committed(6, 90, 3);
-  const extras = [started(150, "Apple", "Medium"), started(151, "General", "Medium")];
-  const weekday = rankOn([...heavy, ...extras], MONDAY);
+  const extras = [started(150, "Apple", "Medium", { dueDate: tomorrow }), started(151, "General", "Medium", { dueDate: tomorrow })];
+  const weekday = rankFocus([...heavy, ...extras], MONDAY, appleMemory(), advise(extras));
   assert.equal(weekday.workload?.level, "heavy");
   assert.ok(weekday.ids.includes(150) && !weekday.ids.includes(151));
 });
@@ -504,9 +581,10 @@ test("rank lower moves a quest to the back of its group", () => {
 });
 
 test("rank higher beats an earlier due date, but not work that is overdue or due today", () => {
-  const quests = [started(1, "General", "High", { dueDate: "2026-11-01T00:00:00.000Z" }), started(2, "General", "Low", { dueDate: "2026-12-01T00:00:00.000Z" }), task(3, { dueDate: `${day}T00:00:00.000Z`, importance: "Low" })];
-  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory()).ids, [3, 1, 2]);
-  assert.deepEqual(rankFocus(quests, day, asked([2, "higher"])).ids, [3, 2, 1]);
+  const quests = [started(1, "General", "High", { dueDate: "2026-10-05T00:00:00.000Z" }), started(2, "General", "Low"), started(3, "General", "High", { dueDate: tomorrow })];
+  assert.deepEqual(rankFocus(quests, day, emptyFocusMemory()).ids, [1, 2, 3]);
+  assert.deepEqual(rankFocus(quests, day, asked([2, "higher"])).ids, [2, 1, 3], "ahead of an overdue quest in the same group");
+  assert.deepEqual(rankFocus(quests, day, asked([3, "higher"])).ids, [1, 2, 3], "one step from tomorrow's work still sits below what is due today");
 });
 
 test("within today's committed work, rank higher and lower reorder it", () => {
@@ -540,7 +618,7 @@ test("rank higher on a starts-today quest first lifts it past everything due tod
 });
 
 test("each further request moves a quest up another group", () => {
-  const quests = [...dueToday(3), task(40, { startDate: `${day}T07:00:00.000Z` }), started(60, "General", "Low")];
+  const quests = [...dueToday(3), task(40, { startDate: `${day}T07:00:00.000Z` }), started(60, "General", "High", { dueDate: tomorrow })];
   const at = (steps: number) => rankFocus(quests, day, asked(...Array.from({ length: steps }, () => [60, "higher"] as [number, FocusAction]))).ids.indexOf(60);
   assert.equal(at(0), 4, "the main group, after everything above it");
   assert.equal(at(1), 3, "ahead of the main group's other quests, after starts-today");
@@ -549,7 +627,7 @@ test("each further request moves a quest up another group", () => {
 });
 
 test("each request down moves a quest down a group too, so an overdue quest can end up last", () => {
-  const quests = [...dueToday(3), task(40, { startDate: `${day}T07:00:00.000Z` }), started(60, "General", "Low")];
+  const quests = [...dueToday(3), task(40, { startDate: `${day}T07:00:00.000Z` }), started(60, "General", "High", { dueDate: tomorrow })];
   const ids = (steps: number) => rankFocus(quests, day, asked(...Array.from({ length: steps }, () => [1, "lower"] as [number, FocusAction]))).ids;
   assert.deepEqual(ids(0), [1, 2, 3, 40, 60]);
   assert.deepEqual(ids(1), [2, 3, 40, 1, 60], "down into starts-today, at the back of it");
@@ -563,12 +641,12 @@ test("a ranked quest explains itself and is never trimmed from the list", () => 
   assert.match(result.reasons[1], /You asked for this to rank lower\./);
   assert.doesNotMatch(result.reasons[2], /You asked/);
   const heavy = committed(6, 90, 3);
-  const extras = [started(150, "General", "Low"), started(151, "General", "Low")];
-  const busy = rankFocus([...heavy, ...extras], day, asked([150, "lower"]));
+  const extras = [started(150, "General", "Low", { dueDate: tomorrow }), started(151, "General", "Low", { dueDate: tomorrow })];
+  const busy = rankFocus([...heavy, ...extras], day, asked([150, "lower"]), advise(extras));
   assert.equal(busy.workload?.level, "heavy");
   assert.ok(busy.ids.includes(150) && !busy.ids.includes(151), "a quest the user ranked is not held back");
-  const crowded = [...dueToday(12), started(99, "General", "Low")];
-  const full = rankFocus(crowded, day, asked([99, "lower"]));
+  const crowded = [...dueToday(12), started(99, "General", "Low", { dueDate: tomorrow })];
+  const full = rankFocus(crowded, day, asked([99, "lower"]), advise(crowded.slice(12)));
   assert.equal(full.ids.at(-1), 99, "past the list size, still listed");
 });
 

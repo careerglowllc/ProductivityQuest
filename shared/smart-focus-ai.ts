@@ -1,4 +1,4 @@
-import { focusBand, isHighPriority, isReminder } from "./quest-schedule";
+import { isHighPriority, isReminder } from "./quest-schedule";
 import { importanceRank } from "./quest-type";
 
 export type FocusQuest = {
@@ -144,7 +144,7 @@ export function focusWorkload(quests: FocusQuest[], day: string, tuning: FocusTu
 }
 // The model advises; deterministic code owns dates, exclusions, caps, and task identity.
 export function rankFocus(quests: FocusQuest[], day: string, memory: FocusMemory, advice?: FocusAdvice[], tuning: FocusTuning = DEFAULT_FOCUS_TUNING): FocusRanking {
-  const now = new Date(`${day}T12:00:00`);
+  const tomorrow = (() => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
   const ai = new Map((advice ?? []).map(a => [a.taskId, a]));
   const signals = new Map(focusSignals(memory, day).map(s => [s.taskId, s.days]));
   const dismissed = new Set(memory.dismissals.filter(e => e.day === day).map(e => e.taskId));
@@ -169,8 +169,10 @@ export function rankFocus(quests: FocusQuest[], day: string, memory: FocusMemory
     if (dismissed.has(q.id)) return false;
     // Explicit feedback can exclude its non-protected target; inferred signals alone cannot.
     if (ai.get(q.id)?.include === false && memory.preferences.some(p => p.taskId === q.id)) return false;
-    // AI can add previously missing work, but cannot exclude protected dates.
-    return !!focusBand(q, now) || highPriority(q) || ai.get(q.id)?.include === true;
+    // Today's work (due, overdue or starting today) is protected above. Beyond that only high-priority work due
+    // tomorrow qualifies, and the model may add other work due tomorrow. Work due a few days or a week out, and quests
+    // that merely have a start date that is not today, wait for their day, whatever their priority.
+    return dateOnly(q.dueDate) === tomorrow && (highPriority(q) || ai.get(q.id)?.include === true);
   });
   // A confirmed placement nudges the order a little among otherwise equal quests; a move into Smart Focus ranks above other optional work.
   const stanceNudge = (q: FocusQuest) => {
@@ -226,16 +228,8 @@ export function rankFocus(quests: FocusQuest[], day: string, memory: FocusMemory
   // The list is capped, but never at the expense of a quest the user moved in themselves.
   const cap = Math.max(10, protectedCount);
   const core = listed.filter((q, index) => index < cap || stances.get(q.id)?.action === "include" || shifts.has(q.id));
-  // Once the essentials are done there is room: bring in the next most important quests that did not qualify
-  // before, within the same low-priority budget the day allows (so a busy day still adds nothing).
-  const considered = new Set(candidates.map(q => q.id));
-  const room = Math.min(cap - core.length, tuning.lowPriorityExtras[workload.level] - core.filter(optionalLow).length);
-  const filler = room > 0
-    ? quests.filter(q => !considered.has(q.id) && eligibleFocus(q, day) && !dismissed.has(q.id) && stances.get(q.id)?.action !== "exclude"
-        && ai.get(q.id)?.include !== false && (tuning.routinesAllowed[workload.level] || !isRoutine(q))).sort(compare).slice(0, room)
-    : [];
-  const fillerIds = new Set(filler.map(q => q.id));
-  const kept = [...core, ...filler].sort(compare);
+  // Nothing pads the list when today's work is done: a list with room does not borrow quests that are due later.
+  const kept = [...core].sort(compare);
   for (const q of kept) {
     const due = dateOnly(q.dueDate);
     const stance = stances.get(q.id);
@@ -243,8 +237,7 @@ export function rankFocus(quests: FocusQuest[], day: string, memory: FocusMemory
       : stance?.action === "keep" && stance.inFocus === true ? "You confirmed this belongs in Smart Focus." : "";
     reasons[q.id] = protectedFocus(q, day)
       ? due && due <= day ? "Protected: overdue or due today." : "Protected: starts today."
-      : stanceReason || ai.get(q.id)?.reason || (fillerIds.has(q.id) ? "Added because your list has room: the next most important quest."
-        : highPriority(q) ? "High-priority work ready to start." : "Start date reached or important deadline approaching.");
+      : stanceReason || ai.get(q.id)?.reason || (highPriority(q) ? "High-priority work due tomorrow." : "Due tomorrow.");
     const pushed = shift(q);
     if (pushed) reasons[q.id] += ` You asked for this to rank ${pushed > 0 ? "higher" : "lower"}.`;
     const step = workFilterStep(memory.profile, q, day);
@@ -255,8 +248,7 @@ export function rankFocus(quests: FocusQuest[], day: string, memory: FocusMemory
   }
   const base = advice ? "AI-assisted order with date and priority safeguards." : "Rules-based focus. AI has not ranked this list.";
   const dayLabel = { light: "Light", normal: "Full", busy: "Busy", heavy: "Heavy" }[workload.level];
-  const note = (heldBack > 0 ? ` ${dayLabel} day: ${heldBack} lower-priority ${heldBack === 1 ? "quest" : "quests"} held back.` : "")
-    + (filler.length > 0 ? ` ${filler.length} more added because your list has room.` : "");
-  return { ids: kept.map(q => q.id), reasons, day, total: listed.length + filler.length, protectedCount, workload, heldBack,
+  const note = heldBack > 0 ? ` ${dayLabel} day: ${heldBack} lower-priority ${heldBack === 1 ? "quest" : "quests"} held back.` : "";
+  return { ids: kept.map(q => q.id), reasons, day, total: listed.length, protectedCount, workload, heldBack,
     mode: advice ? "ai" : "rules", message: base + note };
 }

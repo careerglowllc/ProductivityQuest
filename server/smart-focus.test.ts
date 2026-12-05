@@ -8,7 +8,7 @@ test("Smart Focus API isolates accounts, persists feedback, protects dates, cach
   const store: FocusStore = {
     async tasks(id) { return id === "owner" ? [
       { id: 1, title: "Deadline", dueDate: "2026-10-12" },
-      { id: 2, title: "Project", importance: "High" }, { id: 3, title: "Missing task" },
+      { id: 2, title: "Project", importance: "High", dueDate: "2026-10-13" }, { id: 3, title: "Missing task", dueDate: "2026-10-13" },
     ] : []; },
     async timezone() { return "America/Los_Angeles"; },
     async read(id) { return structuredClone(memories.get(id) ?? emptyFocusMemory()); },
@@ -68,9 +68,9 @@ test("provider failure is explicit and cached, no repeated paid retry", async ()
   let calls = 0;
   const app = express(); app.use(express.json());
   registerSmartFocus(app, (req, _res, next) => { req.session = { userId: "test" } as any; next(); }, {
-    tasks: async () => [{ id: 1, title: "Important", importance: "High" }],
+    tasks: async () => [{ id: 1, title: "Important", importance: "High", dueDate: "2026-10-13" }],
     timezone: async () => "UTC", read: async () => ({ ...emptyFocusMemory(), enabled: true }), change: async () => {},
-  }, async () => { calls++; throw new Error("Provider unavailable"); }, () => true);
+  }, async () => { calls++; throw new Error("Provider unavailable"); }, () => true, () => new Date("2026-10-12T12:00:00Z"));
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>(resolve => server.once("listening", resolve));
   try {
@@ -87,14 +87,14 @@ test("provider failure is explicit and cached, no repeated paid retry", async ()
 test("rank reports the day's workload and holds back low-priority extras on a busy day", async () => {
   const quests = [
     ...Array.from({ length: 7 }, (_, i) => ({ id: i + 1, title: `Due ${i + 1}`, dueDate: "2026-10-12", duration: 60, importance: i < 2 ? "High" : "Medium" })),
-    ...[101, 102, 103].map(id => ({ id, title: `Extra ${id}`, startDate: "2026-10-10", importance: "Low", duration: 15 })),
+    ...[101, 102, 103].map(id => ({ id, title: `Extra ${id}`, dueDate: "2026-10-13", importance: "Low", duration: 15 })),
   ];
   const seen: unknown[] = [];
   const app = express(); app.use(express.json());
   registerSmartFocus(app, (req, _res, next) => { req.session = { userId: "test" } as any; next(); }, {
     tasks: async () => quests, timezone: async () => "UTC",
     read: async () => ({ ...emptyFocusMemory(), enabled: true }), change: async () => {},
-  }, async (input) => { seen.push(input.workload); return []; }, () => true, () => new Date("2026-10-12T12:00:00Z"));
+  }, async (input) => { seen.push(input.workload); return [101, 102, 103].map(taskId => ({ taskId, include: true, score: -40, reason: "Include" })); }, () => true, () => new Date("2026-10-12T12:00:00Z"));
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>(resolve => server.once("listening", resolve));
   try {
@@ -114,7 +114,7 @@ test("feedback carries an action and where the quest was; actions change the ran
   const memories = new Map<string, FocusMemory>();
   const quests = [
     { id: 1, title: "Due today", dueDate: "2026-10-12", importance: "Low" },
-    { id: 2, title: "Important", importance: "High", startDate: "2026-10-10" },
+    { id: 2, title: "Important", importance: "High", dueDate: "2026-10-13" },
     { id: 3, title: "Unqualified", importance: "Low" },
   ];
   const app = express(); app.use(express.json());
@@ -168,13 +168,13 @@ test("feedback carries an action and where the quest was; actions change the ran
 test("the account's work-filter profile is returned, survives Forget everything, and shapes the ranking by weekday", async () => {
   const memories = new Map<string, FocusMemory>([["u", { ...emptyFocusMemory(), profile: APPLE_WEEKDAY_PROFILE }]]);
   const quests = [
-    { id: 1, title: "General", importance: "Medium", startDate: "2026-10-01", businessWorkFilter: "General" },
-    { id: 2, title: "Apple", importance: "Medium", startDate: "2026-10-01", businessWorkFilter: "Apple" },
+    { id: 1, title: "General", importance: "Medium", businessWorkFilter: "General" },
+    { id: 2, title: "Apple", importance: "Medium", businessWorkFilter: "Apple" },
   ];
   let now = new Date("2026-10-13T17:00:00Z"); // Tuesday
   const app = express(); app.use(express.json());
   registerSmartFocus(app, (req, _res, next) => { req.session = { userId: "u" } as any; next(); }, {
-    tasks: async () => quests, timezone: async () => "UTC",
+    tasks: async () => quests.map(q => ({ ...q, dueDate: now.toISOString().slice(0, 10) })), timezone: async () => "UTC",
     read: async () => structuredClone(memories.get("u") ?? emptyFocusMemory()),
     change: async (_id, change) => { const m = structuredClone(memories.get("u") ?? emptyFocusMemory()); change(m); memories.set("u", m); },
   }, async () => [], () => false, () => now);
@@ -195,9 +195,9 @@ test("the account's work-filter profile is returned, survives Forget everything,
 test("feedback accepts rank higher and rank lower, and the ranking follows the latest one", async () => {
   const memories = new Map<string, FocusMemory>();
   const quests = [
-    { id: 1, title: "First", importance: "High", startDate: "2026-10-01" },
-    { id: 2, title: "Second", importance: "Medium", startDate: "2026-10-01" },
-    { id: 3, title: "Third", importance: "Low", startDate: "2026-10-01" },
+    { id: 1, title: "First", importance: "High", dueDate: "2026-10-13" },
+    { id: 2, title: "Second", importance: "Medium", dueDate: "2026-10-13" },
+    { id: 3, title: "Third", importance: "Low", dueDate: "2026-10-13" },
   ];
   const app = express(); app.use(express.json());
   registerSmartFocus(app, (req, _res, next) => { req.session = { userId: "u" } as any; next(); }, {
@@ -228,7 +228,7 @@ test("feedback accepts rank higher and rank lower, and the ranking follows the l
 
 test("after feedback the change shows up straight away, on top of the AI's last scores", async () => {
   const memories = new Map<string, FocusMemory>([["u", { ...emptyFocusMemory(), enabled: true }]]);
-  const quests = [1, 2, 3].map(id => ({ id, title: `Quest ${id}`, importance: "Medium", startDate: "2026-10-01" }));
+  const quests = [1, 2, 3].map(id => ({ id, title: `Quest ${id}`, importance: "Medium", dueDate: "2026-10-13" }));
   let calls = 0;
   const app = express(); app.use(express.json());
   registerSmartFocus(app, (req, _res, next) => { req.session = { userId: "u" } as any; next(); }, {
@@ -265,7 +265,7 @@ test("after feedback the change shows up straight away, on top of the AI's last 
 });
 
 test("a quest added inside the AI's pause is ranked at once by the rules and flagged so the AI can weigh it afterwards", async () => {
-  const quests: Array<{ id: number; title: string; importance?: string; startDate?: string; dueDate?: string }> = [1, 2].map(id => ({ id, title: `Quest ${id}`, importance: "Medium", startDate: "2026-10-01" }));
+  const quests: Array<{ id: number; title: string; importance?: string; startDate?: string; dueDate?: string }> = [1, 2].map(id => ({ id, title: `Quest ${id}`, importance: "Medium", dueDate: "2026-10-14" }));
   let calls = 0;
   const app = express(); app.use(express.json());
   registerSmartFocus(app, (req, _res, next) => { req.session = { userId: "u" } as any; next(); }, {
@@ -291,7 +291,7 @@ test("a quest added inside the AI's pause is ranked at once by the rules and fla
 
 test("a ranking that started before your feedback is never handed back after it", async () => {
   const memories = new Map<string, FocusMemory>([["u", { ...emptyFocusMemory(), enabled: true }]]);
-  const quests = [1, 2, 3].map(id => ({ id, title: `Quest ${id}`, importance: "Medium", startDate: "2026-10-01" }));
+  const quests = [1, 2, 3].map(id => ({ id, title: `Quest ${id}`, importance: "Medium", dueDate: "2026-10-13" }));
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   const app = express(); app.use(express.json());

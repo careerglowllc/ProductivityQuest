@@ -62,7 +62,7 @@ test("a deadline within three days keeps a quest in the list whatever the incuba
 });
 
 // ── The quest leaves the feed and comes back ────────────────────────────────
-test("an incubating quest is held back from today's list and Smart Focus until its day, then comes back", () => {
+test("an incubating quest is held back from today's list and Smart Focus until its day, then comes back on that day", () => {
   const quest = { id: 1, title: "Learn piano", importance: "High", ...incubatePatch(local(2026, 11, 3)), dueDate: null };
   const on = (y: number, m: number, d: number, h = 9) => new Date(y, m - 1, d, h);
 
@@ -76,8 +76,9 @@ test("an incubating quest is held back from today's list and Smart Focus until i
   for (const day of [on(2026, 11, 3, 0), on(2026, 11, 3, 12), on(2026, 11, 4)]) {
     assert.equal(isOnTodaysList(quest, day), true, `back on ${day.toDateString()}`);
     assert.equal(isNotStartedYet(quest, day), false);
-    assert.equal(smartFocus([quest], day).shown, 1);
   }
+  assert.equal(smartFocus([quest], on(2026, 11, 3, 12)).shown, 1, "Smart Focus lists it on its return day");
+  assert.equal(smartFocus([quest], on(2026, 11, 4)).shown, 0, "an earlier start date alone no longer keeps it in Smart Focus");
 });
 
 // ── Leaving Incubate ────────────────────────────────────────────────────────

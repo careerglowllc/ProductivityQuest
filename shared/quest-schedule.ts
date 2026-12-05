@@ -58,26 +58,28 @@ const byStart = (a: ScheduledQuest, b: ScheduledQuest) => ascending(nullsLast(ti
 const byImportance = (a: ScheduledQuest, b: ScheduledQuest) => importanceRank(b.importance) - importanceRank(a.importance);
 
 export const SMART_FOCUS_CAP = 10;
-export const COMING_UP_DAYS = 7;
+// Only what is due tomorrow counts as "coming up": work due a few days or a week out stays off Smart Focus until its day gets closer.
+export const COMING_UP_DAYS = 1;
 
 export type FocusBand = "urgent" | "today" | "coming-up";
 export const FOCUS_BANDS: readonly FocusBand[] = ["urgent", "today", "coming-up"];
 export const FOCUS_BAND_LABELS: Record<FocusBand, string> = { urgent: "Urgent", today: "Starting today", "coming-up": "Coming up" };
 export const FOCUS_BAND_HINTS: Record<FocusBand, string> = {
   urgent: "Overdue or due today",
-  today: "Start date reached",
-  "coming-up": `High priority, due within ${COMING_UP_DAYS} days`,
+  today: "Starts today",
+  "coming-up": COMING_UP_DAYS === 1 ? "High priority, due tomorrow" : `High priority, due within ${COMING_UP_DAYS} days`,
 };
 
 export const isHighPriority = (q: ScheduledQuest): boolean => importanceRank(q.importance) >= importanceRank("Med-High");
 
-// Where a quest belongs in Smart Focus, or null when it doesn't belong: nothing due or starting today, and
-// anything due in the coming week only counts when it is high priority.
+// Where a quest belongs in Smart Focus, or null when it doesn't belong. Today's work comes first: what is overdue or
+// due today, then what starts today. Only a high-priority quest due tomorrow joins it. A start date that is not today
+// (earlier or later) gets a quest nowhere on its own, and nothing due beyond tomorrow shows up, whatever its priority.
 export function focusBand(q: ScheduledQuest, now: Date): FocusBand | null {
   const due = time(q.dueDate);
   const start = time(q.startDate);
   if (due !== null && due < dayStart(now, 1)) return "urgent";
-  if (start !== null && start < dayStart(now, 1)) return "today";
+  if (start !== null && start >= dayStart(now, 0) && start < dayStart(now, 1)) return "today";
   if (due !== null && due < dayStart(now, 1 + COMING_UP_DAYS) && isHighPriority(q)) return "coming-up";
   return null;
 }

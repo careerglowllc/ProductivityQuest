@@ -25,7 +25,8 @@ test("quest docs: the tuning table matches the constants in the code", () => {
 test("quest docs: the prose states the same cap and window as the code", () => {
   assert.ok(readme.includes(`capped at **${SMART_FOCUS_CAP}**`), "Smart Focus cap in the intro");
   assert.ok(readme.includes(`At most **${SMART_FOCUS_CAP}** quests`), "Smart Focus cap in the cap section");
-  assert.ok(readme.includes(`next **${COMING_UP_DAYS} days**`), "coming-up window");
+  assert.equal(COMING_UP_DAYS, 1, "the coming-up window is tomorrow only");
+  assert.ok(readme.includes("Due **tomorrow**, **and** importance is Med-High"), "coming-up window");
 });
 
 test("quest docs: the README explains smart focus, reminders, deadlines and start dates", () => {

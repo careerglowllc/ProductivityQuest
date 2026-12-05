@@ -1158,7 +1158,7 @@ Quests come in three types, and each is treated differently:
 | **Reminder** | Optional | Optional | The collapsible Reminders strip, never Smart Focus |
 
 - **Due date** is the real deadline; **start date** means "start working on this from here". A start date can't be after the due date.
-- **Smart Focus** is the default Quests filter. It lists only what is overdue or due today, what has started, and high-priority quests due within 7 days, and is capped at 10. Undated quests, future starts and reminders stay out; "All clear for today" shows when nothing qualifies.
+- **Smart Focus** is the default Quests filter. It lists only what is overdue or due today, what starts today, and high-priority quests due tomorrow, and is capped at 10. Nothing due a few days or a week out, no quest that only has an earlier start date, undated quests, future starts and reminders stay out; "All clear for today" shows when nothing qualifies.
 - **Reminders** sit in a small one-click-collapsible strip above the list while Smart Focus is on.
 - Exports include completed quests; CSVs gain **Quest Type** and **Start Date** columns and older CSVs still import.
 
