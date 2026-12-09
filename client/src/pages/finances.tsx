@@ -1387,6 +1387,32 @@ export default function Finances() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // One-time migration: Dec 8 2026 — veluna.com estimated sale value set to $2,400.
+  useEffect(() => {
+    try {
+      const MIGRATION_KEY = "nw-migration-20261208-veluna";
+      if (!localStorage.getItem(MIGRATION_KEY)) {
+        localStorage.setItem("nw-veluna-domain", "2400");
+        localStorage.setItem(MIGRATION_KEY, "1");
+        setVelunaDomainValue(2400);
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // One-time migration: Dec 2026 — Ford Explorer manually re-estimated at $13,000.
+  useEffect(() => {
+    try {
+      const MIGRATION_KEY = "nw-migration-20261208-ford-explorer";
+      if (!localStorage.getItem(MIGRATION_KEY)) {
+        localStorage.setItem("nw-ford-explorer", "13000");
+        localStorage.setItem(MIGRATION_KEY, "1");
+        setFordExplorerValue(13000);
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Resizable table columns: [Item, Category, Monthly, Annual, Recur, Actions]
   const [colWidths, setColWidths] = useState<number[]>([320, 160, 110, 110, 150, 48]);
   const resizingCol = useRef<{ idx: number; startX: number; startW: number } | null>(null);
@@ -1485,7 +1511,7 @@ export default function Finances() {
   // HSA — Optum Financial (manual, June 2026)
   const [hsaBalance] = useState<number>(1.62);
   const [velunaDomainValue, setVelunaDomainValue] = useState<number>(() => {
-    try { return parseFloat(localStorage.getItem("nw-veluna-domain") || "1600"); } catch { return 1600; }
+    try { return parseFloat(localStorage.getItem("nw-veluna-domain") || "2400"); } catch { return 2400; }
   });
   const [velunaDomainPurchasePrice, setVelunaDomainPurchasePrice] = useState<number>(() => {
     try { return parseFloat(localStorage.getItem("nw-veluna-domain-purchase") || "4001.17"); } catch { return 4001.17; }
@@ -1494,7 +1520,7 @@ export default function Finances() {
     try { return parseFloat(localStorage.getItem("nw-etrade-rsu") || "0"); } catch { return 0; }
   });
   const [fordExplorerValue, setFordExplorerValue] = useState<number>(() => {
-    try { return parseFloat(localStorage.getItem("nw-ford-explorer") || "15000"); } catch { return 15000; }
+    try { return parseFloat(localStorage.getItem("nw-ford-explorer") || "13000"); } catch { return 13000; }
   });
   const [editingHoldings, setEditingHoldings] = useState(false);
   const [holdingsView, setHoldingsView] = useState<"type" | "account">("type");
@@ -5877,7 +5903,7 @@ export default function Finances() {
                           <div>
                             <div className="flex items-center gap-2">
                               <p className="text-xs text-orange-400 font-bold tracking-wide">🚗 Ford Explorer XLT</p>
-                              <span className="text-[9px] text-slate-500 border border-slate-700 rounded px-1 py-0.5 leading-none">manual · May 2026</span>
+                              <span className="text-[9px] text-slate-500 border border-slate-700 rounded px-1 py-0.5 leading-none">manual · Dec 2026</span>
                             </div>
                             <p className="text-[11px] text-slate-400 mt-0.5">Vehicle — estimated market value</p>
                             <p className="text-2xl font-bold mt-0.5 text-white">${fordExplorerValue.toLocaleString()}</p>
@@ -6117,7 +6143,7 @@ export default function Finances() {
                                 <Input type="number" min="0" step="100" value={fordExplorerValue}
                                   onChange={e => { const v = parseFloat(e.target.value)||0; setFordExplorerValue(v); try { localStorage.setItem("nw-ford-explorer", String(v)); } catch {} }}
                                   className="bg-slate-900/50 border-slate-600 text-white h-9 text-sm" />
-                                <p className="text-[10px] text-slate-500 mt-1">Manual estimate · as of May 2026</p>
+                                <p className="text-[10px] text-slate-500 mt-1">Manual estimate · as of Dec 2026</p>
                               </div>
                             </div>
                           </div>
@@ -6232,7 +6258,7 @@ export default function Finances() {
                                 <div className="rounded-md bg-orange-500/10 p-2 text-center">
                                   <p className="text-[10px] text-orange-400 mb-0.5">Ford Explorer XLT</p>
                                   <p className="text-sm font-bold text-orange-300">${fordExplorerValue.toLocaleString()}</p>
-                                  <p className="text-[10px] text-slate-500 mt-0.5">manual · May 2026</p>
+                                  <p className="text-[10px] text-slate-500 mt-0.5">manual · Dec 2026</p>
                                 </div>
                               </div>
                             </div>

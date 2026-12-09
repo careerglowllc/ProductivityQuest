@@ -1,10 +1,10 @@
 /* The selected quest type must stay filled despite legacy light-theme slate overrides. */
 [data-testid="quest-type-buttons"] > button[aria-pressed="true"],
 html.light [data-testid="quest-type-buttons"] > button[aria-pressed="true"] {
-  background: #6d28d9 !important;
+  background: #566b8a !important;
   color: #ffffff !important;
-  border-color: #8b5cf6 !important;
-  box-shadow: 0 0 0 1px #a78bfa;
+  border-color: #6c819f !important;
+  box-shadow: 0 0 0 1px #8a9db6;
 }
 [data-testid="quest-type-buttons"] > button[aria-pressed="true"] > span,
 html.light [data-testid="quest-type-buttons"] > button[aria-pressed="true"] > span {
@@ -78,7 +78,7 @@ html.light [data-testid="quest-type-buttons"] > button[aria-pressed="true"] > sp
 
   /* Light mode: override html background */
   html.light {
-    background-color: #f8fafc;
+    background-color: #ebe6de;
   }
 
   /* Ensure no black gap at bottom of viewport on iOS */
@@ -95,7 +95,7 @@ html.light [data-testid="quest-type-buttons"] > button[aria-pressed="true"] > sp
   }
 
   html.light::after {
-    background-color: #ffffff !important;
+    background-color: #f6f3ee !important;
   }
 
   body {
@@ -110,7 +110,7 @@ html.light [data-testid="quest-type-buttons"] > button[aria-pressed="true"] > sp
 
   /* Light mode body override */
   html.light body {
-    background-color: #f8fafc;
+    background-color: #ebe6de;
     color: #0f172a;
   }
 }
@@ -190,19 +190,19 @@ html.light [data-testid="quest-type-buttons"] > button[aria-pressed="true"] > sp
 ══════════════════════════════════════════════════════════════ */
 html.light {
   /* shadcn CSS variables for ui/* components */
-  --background: hsl(210, 40%, 98%);
-  --foreground: hsl(222, 47%, 11%);
-  --muted: hsl(210, 40%, 93%);
-  --muted-foreground: hsl(215, 16%, 40%);
-  --popover: hsl(0, 0%, 100%);
-  --popover-foreground: hsl(222, 47%, 11%);
-  --card: hsl(0, 0%, 100%);
-  --card-foreground: hsl(222, 47%, 11%);
-  --border: hsl(214, 32%, 85%);
-  --input: hsl(214, 32%, 85%);
-  --primary: hsl(262, 83%, 52%);
+  --background: hsl(37, 20%, 89%);
+  --foreground: hsl(222, 30%, 14%);
+  --muted: hsl(36, 18%, 86%);
+  --muted-foreground: hsl(30, 8%, 38%);
+  --popover: hsl(36, 28%, 95%);
+  --popover-foreground: hsl(222, 30%, 14%);
+  --card: hsl(36, 28%, 95%);
+  --card-foreground: hsl(222, 30%, 14%);
+  --border: hsl(36, 15%, 80%);
+  --input: hsl(36, 15%, 80%);
+  --primary: hsl(216, 23%, 44%);
   --primary-foreground: hsl(0, 0%, 100%);
-  --secondary: hsl(210, 40%, 93%);
+  --secondary: hsl(36, 18%, 86%);
   --secondary-foreground: hsl(222, 47%, 11%);
   --accent: hsl(142, 60%, 40%);
   --accent-foreground: hsl(0, 0%, 100%);
@@ -215,57 +215,57 @@ html.light {
    ANY full-page wrapper (always has min-h-screen) → force light.
    This is simpler and 100% reliable vs. matching specific gradient combos. */
 html.light .min-h-screen {
-  background-color: #f8fafc !important;
+  background-color: #ebe6de !important;
   background-image: none !important;
 }
 
 /* Strip dark gradient CSS variables so if background-image somehow survives
    it still renders light colors. Covers from-slate-900/950 combos. */
 html.light [class*="from-slate-9"] {
-  --tw-gradient-from: #f8fafc !important;
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(248,250,252,0)) !important;
+  --tw-gradient-from: #ebe6de !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(235,230,222,0)) !important;
 }
 html.light [class*="via-slate-8"],
 html.light [class*="via-slate-9"],
 html.light [class*="via-purple-9"] {
-  --tw-gradient-via: #f1f5f9 !important;
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-via), var(--tw-gradient-to, rgba(241,245,249,0)) !important;
+  --tw-gradient-via: #e4ded5 !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-via), var(--tw-gradient-to, rgba(228,222,213,0)) !important;
 }
 html.light [class*="to-indigo-9"],
 html.light [class*="to-slate-9"] {
-  --tw-gradient-to: #ffffff !important;
+  --tw-gradient-to: #f6f3ee !important;
 }
 
 /* Solid dark page backgrounds */
 html.light .bg-slate-950 {
-  background-color: #f8fafc !important;
+  background-color: #ebe6de !important;
   background-image: none !important;
 }
 
 /* ── bg-gray-900 (calendar uses this for internal panels / headers) ── */
 html.light [class*="bg-gray-900"] {
-  background-color: #ffffff !important;
+  background-color: #f6f3ee !important;
 }
 
 /* ── Top navigation bar (fixed) ── */
 html.light .fixed.top-0 {
-  background-color: rgba(255, 255, 255, 0.97) !important;
-  border-color: rgba(203, 213, 225, 0.9) !important;
+  background-color: rgba(246, 243, 238, 0.97) !important;
+  border-color: rgba(205, 197, 184, 0.9) !important;
   backdrop-filter: blur(12px);
 }
 
 /* ── Sticky section headers (home page QuestList header, calendar day row, etc.) ── */
 html.light .sticky {
-  background-color: rgba(248, 250, 252, 0.97) !important;
+  background-color: rgba(235, 230, 222, 0.97) !important;
 }
 html.light .sticky[class*="border-b"] {
-  border-color: rgba(203, 213, 225, 0.8) !important;
+  border-color: rgba(205, 197, 184, 0.8) !important;
 }
 
 /* ── Bottom nav bar (mobile) ── */
 html.light .fixed.bottom-0 {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+  background-color: #f6f3ee !important;
+  border-color: #d9d2c7 !important;
 }
 
 /* ── Cards / panels (solid + translucent) ──
@@ -275,38 +275,38 @@ html.light .fixed.bottom-0 {
    only on hover (this caused a persistent gray box around hover-highlight-only
    icon buttons like the emoji picker). */
 html.light [class*="bg-slate-800"]:not([class*="hover:bg-slate-800"]):not([class*="focus:bg-slate-800"]):not([class*="group-hover:bg-slate-800"]) {
-  background-color: #ffffff !important;
+  background-color: #f6f3ee !important;
 }
 html.light [class*="bg-slate-700"]:not([class*="hover:bg-slate-700"]):not([class*="focus:bg-slate-700"]):not([class*="group-hover:bg-slate-700"]) {
-  background-color: #f1f5f9 !important;
+  background-color: #e4ded5 !important;
 }
 html.light [class*="bg-slate-900\/"] {
-  background-color: #f8fafc !important;
+  background-color: #ebe6de !important;
 }
 /* Solid bg-slate-900 (no opacity suffix) — used by Dialog/modal surfaces across the app.
    Distinct from the translucent bg-slate-900/NN rule above (e.g. the fixed top nav overlay). */
 html.light [class*="bg-slate-900"]:not([class*="bg-slate-900\/"]) {
-  background-color: #ffffff !important;
+  background-color: #f6f3ee !important;
 }
 /* Card gradients (purple/indigo tinted) → plain white in light mode */
 html.light [class*="from-purple-900"],
 html.light [class*="to-indigo-900"],
 html.light [class*="from-indigo-900"] {
   background-image: none !important;
-  background-color: #ffffff !important;
+  background-color: #f6f3ee !important;
 }
 html.light [class*="from-slate-600"][class*="to-slate-700"] {
-  background-image: linear-gradient(to bottom, #e2e8f0, #cbd5e1) !important;
+  background-image: linear-gradient(to bottom, #d9d2c7, #cdc5b8) !important;
 }
 
 /* Solid purple / indigo dark backgrounds → white */
 html.light [class*="bg-purple-900"],
 html.light [class*="bg-purple-800"] {
-  background-color: #ffffff !important;
+  background-color: #f6f3ee !important;
 }
 html.light [class*="bg-indigo-900"],
 html.light [class*="bg-indigo-800"] {
-  background-color: #ffffff !important;
+  background-color: #f6f3ee !important;
 }
 
 /* ── Text colors ── */
@@ -413,7 +413,7 @@ html.light [class*="text-emerald-300"] {
 html.light [class*="border-slate-600"],
 html.light [class*="border-slate-700"],
 html.light [class*="border-slate-800"] {
-  border-color: #e2e8f0 !important;
+  border-color: #d9d2c7 !important;
 }
 html.light [class*="border-yellow-600\/"],
 html.light [class*="border-yellow-500\/"] {
@@ -428,9 +428,9 @@ html.light [class*="border-amber-500\/"] {
 html.light input,
 html.light textarea,
 html.light select {
-  background-color: #ffffff !important;
+  background-color: #f6f3ee !important;
   color: #0f172a !important;
-  border-color: #cbd5e1 !important;
+  border-color: #cdc5b8 !important;
 }
 html.light input::placeholder,
 html.light textarea::placeholder {
@@ -441,13 +441,13 @@ html.light textarea::placeholder {
 html.light [data-radix-popper-content-wrapper] [class*="bg-slate-800"],
 html.light [role="menu"],
 html.light [role="listbox"] {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+  background-color: #f6f3ee !important;
+  border-color: #d9d2c7 !important;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12) !important;
 }
 html.light [class*="hover\:bg-slate-700"]:hover,
 html.light [class*="focus\:bg-slate-700"]:focus {
-  background-color: #f1f5f9 !important;
+  background-color: #e4ded5 !important;
 }
 html.light [role="dialog"] {
   color: #0f172a !important;
@@ -470,12 +470,12 @@ html.light [class*="from-yellow-600"][class*="to-yellow-500"]:not([class*="\/40"
 }
 
 /* ── Scrollbars ── */
-html.light ::-webkit-scrollbar-track { background: #f1f5f9; }
-html.light ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-html.light ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+html.light ::-webkit-scrollbar-track { background: #e4ded5; }
+html.light ::-webkit-scrollbar-thumb { background: #cdc5b8; border-radius: 4px; }
+html.light ::-webkit-scrollbar-thumb:hover { background: #a39a8c; }
 
 /* ── iOS safe-area strip ── */
-html.light::after { background-color: #ffffff !important; }
+html.light::after { background-color: #f6f3ee !important; }
 
 /* ═════════════════════════════════════════════════════════════
    LIFE OS DASHBOARD — design tokens + app shell
@@ -512,25 +512,25 @@ html.light::after { background-color: #ffffff !important; }
 }
 
 html.light {
-  --dash-bg: #f3f5f7;
-  --dash-surface: #ffffff;
-  --dash-surface-2: #f8fafc;
-  --dash-ink: #182133;
-  --dash-muted: #55617a;
-  --dash-muted-2: #6e7888;
-  --dash-line: #dbe1e8;
-  --dash-line-strong: #c3ccd9;
-  --dash-violet: #6341c9;
-  --dash-violet-soft: #f0ecff;
+  --dash-bg: #ebe6de;
+  --dash-surface: #f6f3ee;
+  --dash-surface-2: #eee9e1;
+  --dash-ink: #1f2430;
+  --dash-muted: #5a5f6b;
+  --dash-muted-2: #77766f;
+  --dash-line: #d9d2c7;
+  --dash-line-strong: #c6bdae;
+  --dash-violet: #566b8a;
+  --dash-violet-soft: #e1e6ed;
   --dash-mint: #10805f;
-  --dash-mint-soft: #e6f7f1;
+  --dash-mint-soft: #e0eee6;
   --dash-amber: #b8790a;
-  --dash-amber-soft: #fff6df;
+  --dash-amber-soft: #f6ecd3;
   --dash-blue: #2f63a3;
-  --dash-blue-soft: #e8f1fb;
+  --dash-blue-soft: #e1e9f1;
   --dash-coral: #c9504d;
-  --dash-coral-soft: #fdeceb;
-  --dash-track: #e7ebf0;
+  --dash-coral-soft: #f4e3df;
+  --dash-track: #ddd6cb;
   --dash-shadow: 0 10px 30px rgba(19, 32, 56, 0.07);
 
   /* Skills constellation neutral system. Semantic skill colors live in the
@@ -807,4 +807,73 @@ html.light {
 }
 @media (max-width: 900px) {
   .dash-inventory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ═════════════════════════════════════════════════════════════
+   LIGHT MODE — taupe surfaces and a muted blue-grey accent
+   Replaces the hardcoded purple/violet/indigo accents with the same
+   muted blue-grey used by --dash-violet, so light mode has one calm
+   accent instead of bright purple.
+══════════════════════════════════════════════════════════════ */
+html.light [class~="text-purple-50"],
+html.light [class*="text-purple-100"],
+html.light [class*="text-purple-200"],
+html.light [class*="text-purple-300"],
+html.light [class*="text-purple-400"],
+html.light [class*="text-purple-500"],
+html.light [class*="text-purple-600"],
+html.light [class*="text-violet-3"],
+html.light [class*="text-violet-4"],
+html.light [class*="text-violet-5"],
+html.light [class*="text-indigo-3"],
+html.light [class*="text-indigo-4"],
+html.light [class*="text-indigo-5"] {
+  color: #4a5f7c !important;
+}
+html.light [class*="bg-purple-500"]:not([class*="hover:bg-purple"]):not([class*="\/"]),
+html.light [class*="bg-purple-600"]:not([class*="hover:bg-purple"]):not([class*="\/"]),
+html.light [class*="bg-violet-600"]:not([class*="hover:bg-violet"]):not([class*="\/"]),
+html.light [class*="bg-indigo-600"]:not([class*="hover:bg-indigo"]):not([class*="\/"]) {
+  background-color: #566b8a !important;
+}
+html.light [class*="bg-purple-"][class*="\/"]:not([class*="bg-purple-900"]):not([class*="hover:bg-purple"]),
+html.light [class*="bg-violet-"][class*="\/"]:not([class*="hover:bg-violet"]),
+html.light [class*="bg-indigo-"][class*="\/"]:not([class*="hover:bg-indigo"]) {
+  background-color: rgba(86, 107, 138, 0.14) !important;
+}
+html.light [class*="bg-purple-200"]:not([class*="hover:"]),
+html.light [class*="bg-purple-100"]:not([class*="hover:"]) {
+  background-color: #dfe5ec !important;
+}
+html.light [class*="from-purple-"]:not([class*="from-purple-900"]),
+html.light [class*="from-violet-"],
+html.light [class*="from-indigo-"]:not([class*="from-indigo-900"]) {
+  --tw-gradient-from: #566b8a !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(86, 107, 138, 0)) !important;
+}
+html.light [class*="to-purple-"]:not([class*="to-purple-950"]),
+html.light [class*="to-violet-"],
+html.light [class*="to-indigo-"]:not([class*="to-indigo-9"]) {
+  --tw-gradient-to: #6c819f !important;
+}
+html.light [class*="border-purple-"],
+html.light [class*="border-violet-"],
+html.light [class*="border-indigo-"] {
+  border-color: rgba(86, 107, 138, 0.4) !important;
+}
+html.light [class*="ring-purple-"],
+html.light [class*="ring-violet-"] {
+  --tw-ring-color: rgba(86, 107, 138, 0.5) !important;
+}
+html.light .dash-rail-brand-icon {
+  background-image: linear-gradient(to bottom right, #c9d3e0, #566b8a) !important;
+  color: #ffffff !important;
+}
+/* Filled accent buttons keep white text on the blue-grey fill. */
+html.light [class*="text-white"][class*="bg-[var(--dash-violet)]"],
+html.light [class*="text-white"][class*="bg-purple-5"]:not([class*="\/"]),
+html.light [class*="text-white"][class*="bg-purple-6"]:not([class*="\/"]),
+html.light [class*="text-white"][class*="from-purple-"],
+html.light [class*="text-white"][class*="from-violet-"] {
+  color: #ffffff !important;
 }

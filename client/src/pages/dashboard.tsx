@@ -436,12 +436,12 @@ function useFireGoal() {
   const checkingBalance = readNum("nw-checking", 40000);
   const careerglowBalance = 8440;
   const hsaBalance = 1.62;
-  const velunaDomainValue = readNum("nw-veluna-domain", 1600);
+  const velunaDomainValue = readNum("nw-veluna-domain", 2400);
   const velunaDomainPurchasePrice = readNum("nw-veluna-domain-purchase", 4001.17);
   const domainCapGain = Math.max(0, velunaDomainValue - velunaDomainPurchasePrice);
   const domainAfterTax = velunaDomainValue - domainCapGain * 0.15;
   const eTradeRsuValue = readNum("nw-etrade-rsu", 0);
-  const fordExplorerValue = readNum("nw-ford-explorer", 15000);
+  const fordExplorerValue = readNum("nw-ford-explorer", 13000);
 
   const btcAfterTax = ledgerBtcTax(btcHoldings, btcPrice).afterTaxValue + coinbaseBtcTax(coinbaseBtcHoldings, btcPrice).afterTaxValue;
   const vanguardAfterTax = brokerageAfterTax(vooValue, vtsaxValue, vxusValue, vanguardSettlement);
