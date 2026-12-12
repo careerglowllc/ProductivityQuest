@@ -1596,11 +1596,11 @@ export default function Finances() {
         notes: "Comprehensive pest control for Rocklin Rental House",
       }));
     }
-    if (!financialItems.find(i => i.item === "Tentative Austin Housing Cost")) {
+    if (!financialItems.find(i => i.item === "Austin Housing (FiveTwo)" || i.item === "Tentative Austin Housing Cost")) {
       tasks.push(create({
-        item: "Tentative Austin Housing Cost", category: "Personal Housing", tags: ["Personal Housing"],
-        monthlyCost: 180000, recurType: "Monthly",
-        notes: "Placeholder rent estimate once relocated to Austin, TX — adjust once an actual lease is signed.",
+        item: "Austin Housing (FiveTwo)", category: "Personal Housing", tags: ["Personal Housing"],
+        monthlyCost: 176700, recurType: "Monthly",
+        notes: "Rent for Austin, TX (FiveTwo).",
       }));
     }
     if (!financialItems.find(i => i.item === "CASA Annual Audit (TAC)")) {
