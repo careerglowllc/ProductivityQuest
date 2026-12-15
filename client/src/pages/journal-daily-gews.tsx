@@ -24,6 +24,7 @@ import type { QuestAttachment } from "@/lib/attachments";
 import { rowsToCSV, downloadCSV, type CSVExport } from "@/lib/csv-export";
 import { useSwipeDownToClose } from "@/hooks/use-swipe-down-to-close";
 import { JournalShell, JournalBackLink, JournalHero, RelatedJournalNav } from "@/components/journal-ui";
+import { GlewDoneToday } from "@/components/glew-done-today";
 
 // "journal-" prefix so this rides the existing localStorage → server sync (see synced-storage.ts).
 const STORAGE_KEY = "journal-daily-gews-v1";
@@ -441,6 +442,8 @@ export default function JournalDailyGlewPage() {
           );
         })}
       </div>
+
+      <GlewDoneToday />
 
       {/* Composer — one category, one reflection at a time */}
       <div className="mb-6 rounded-xl border border-[var(--jrnl-line)] bg-[var(--jrnl-paper)] p-[17px] shadow-[var(--jrnl-shadow)]">
