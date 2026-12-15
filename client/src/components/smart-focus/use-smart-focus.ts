@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useSyncExternalStore } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { focusOrderShifts, type FocusAction, type FocusPreference, type FocusProfile, type FocusQuest } from "@shared/smart-focus-ai";
@@ -7,6 +7,7 @@ import { FOCUS_FOLLOW_UP_MS, FOCUS_RANK_STALE_MS, autoRefreshOnReturn, focusRefr
 import { isFocusHeld, useFocusHeld } from "./focus-hold";
 import { freshestRanking, placementOf } from "./focus-placement";
 import { applyFocusAction } from "./apply-focus-action";
+import { feedbackConfirmation } from "./feedback-actions";
 import { useToast } from "@/hooks/use-toast";
 
 export interface FocusState {
@@ -150,21 +151,29 @@ export function useFocusActions() {
   };
   const feedback = useMutation({
     mutationFn: (data: { taskId: number; text: string; action?: FocusAction; inFocus?: boolean }) => request<{ message?: string }>("POST", "/api/smart-focus/feedback", data),
-    onSuccess: (data, variables) => {
-      // Show the change at once, in every ranking on screen; the server's re-rank then replaces it.
-      if (variables.action) {
-        const action = variables.action;
-        const tasks = client.getQueryData<FocusQuest[]>(["/api/tasks"]) ?? [];
-        const saved = client.getQueriesData<FocusState>({ queryKey: stateKey }).map(([, state]) => state).find(Boolean)?.preferences ?? [];
-        const shiftBefore = focusOrderShifts({ preferences: saved as FocusPreference[] }).get(variables.taskId) ?? 0;
-        client.setQueriesData<FocusRanking>({ queryKey: rankKey }, (old) => old ? applyFocusAction(old, variables.taskId, action, tasks, shiftBefore) : old);
-        // The quest's card (and this dialog with it) can disappear as the list updates, so confirm in a toast too.
-        toast({ title: "Smart Focus updated", description: data?.message, duration: 6000 });
-      }
-      void invalidate();
+    // Runs the moment you submit, before the server answers, and the dialog closes with it. The toast and the new order
+    // appear at once; saving and re-ranking carry on in the background. These callbacks still run after the dialog is gone.
+    onMutate: async (variables) => {
+      toast({ title: "Smart Focus updated", description: feedbackConfirmation(variables.action), duration: 6000 });
+      if (!variables.action) return { previous: [] as [QueryKey, FocusRanking | undefined][] };
+      const action = variables.action;
+      await client.cancelQueries({ queryKey: rankKey }); // a ranking already on its way was asked for before this change
+      const previous = client.getQueriesData<FocusRanking>({ queryKey: rankKey });
+      const tasks = client.getQueryData<FocusQuest[]>(["/api/tasks"]) ?? [];
+      const saved = client.getQueriesData<FocusState>({ queryKey: stateKey }).map(([, state]) => state).find(Boolean)?.preferences ?? [];
+      const shiftBefore = focusOrderShifts({ preferences: saved as FocusPreference[] }).get(variables.taskId) ?? 0;
+      client.setQueriesData<FocusRanking>({ queryKey: rankKey }, (old) => old ? applyFocusAction(old, variables.taskId, action, tasks, shiftBefore) : old);
+      return { previous };
+    },
+    onError: (error, _variables, context) => {
+      context?.previous.forEach(([key, data]) => client.setQueryData<FocusRanking>(key, data));
+      toast({ title: "Smart Focus feedback not saved", description: focusError(error), variant: "destructive" });
+    },
+    onSuccess: () => {
       // The AI can only re-read your reason once its one-minute pause is over, so look again then.
       window.setTimeout(() => { void client.invalidateQueries({ queryKey: rankKey }); }, FOCUS_FOLLOW_UP_MS);
     },
+    onSettled: () => { void invalidate(); },
   });
   const settings = useMutation({
     mutationFn: (enabled: boolean) => request("PATCH", "/api/smart-focus/settings", { enabled }),

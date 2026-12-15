@@ -29,6 +29,14 @@ export function feedbackPlaceholder(action: FocusAction | null, inFocus: boolean
   return GENERIC;
 }
 
+// What the toast says the moment feedback is submitted, before the server has answered.
+export function feedbackConfirmation(action: FocusAction | undefined): string {
+  if (action === "exclude") return "This quest is now off Smart Focus. Restore it any time in Settings, under Smart Focus.";
+  if (action === "include") return "This quest is now in Smart Focus.";
+  if (action === "higher" || action === "lower") return `This quest now ranks ${action} in Smart Focus.`;
+  return "Smart Focus will use your feedback when choosing your next quests. Date safeguards still apply.";
+}
+
 export function feedbackLabel(action: FocusAction | null): string {
   const label = action === "include" ? "Why move it in" : action === "exclude" ? "Why take it off" : action === "higher" ? "Why rank it higher" : action === "lower" ? "Why rank it lower" : action === "keep" ? "Why keep it here" : "Your preference";
   return action ? `${label} (optional)` : label;

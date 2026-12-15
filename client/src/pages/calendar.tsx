@@ -822,7 +822,8 @@ export default function CalendarPage() {
       style={isMobile ? { top: 0, bottom: "calc(4rem + env(safe-area-inset-bottom, 0px))", left: 0, right: 0, paddingTop: "env(safe-area-inset-top, 0px)", overflowX: "hidden" } : undefined}
     >
       <div className={isMobile ? "h-full flex flex-col w-full min-w-0 overflow-x-hidden" : "max-w-7xl mx-auto"}>
-        <div className={isMobile ? "flex-1 flex flex-col min-h-0 w-full min-w-0" : `${isDark ? "bg-gray-900/60 border border-purple-500/20" : "bg-white border border-purple-300/40 shadow-sm"} rounded-xl p-4`}>
+        {/* Desktop: the card fills the window (minus page padding and the sync footer) so only the grid scrolls and the header stays put. */}
+        <div className={isMobile ? "flex-1 flex flex-col min-h-0 w-full min-w-0" : `${isDark ? "bg-gray-900/60 border border-purple-500/20" : "bg-white border border-purple-300/40 shadow-sm"} rounded-xl p-4 flex flex-col h-[calc(100vh-10rem)] min-h-[32rem]`}>
           {/* Top bar */}
           <div className={`flex items-center justify-between ${isMobile ? "px-2 pt-1.5 pb-1" : "mb-4"} flex-shrink-0 w-full min-w-0`}>
             <div className="flex items-center gap-1 min-w-0 flex-shrink overflow-hidden">
