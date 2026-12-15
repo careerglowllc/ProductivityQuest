@@ -1413,6 +1413,20 @@ export default function Finances() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // One-time migration: Dec 15 2026 — Coinbase BTC set to 0.81346271 (was 1.01092677). Forces the value on all devices;
+  // the tracked lots in btc-tax.ts scale to whatever the holdings are.
+  useEffect(() => {
+    try {
+      const MIGRATION_KEY = "nw-migration-20261215-coinbase-btc";
+      if (!localStorage.getItem(MIGRATION_KEY)) {
+        localStorage.setItem("nw-coinbase-btc", "0.81346271");
+        localStorage.setItem(MIGRATION_KEY, "1");
+        setCoinbaseBtcHoldings(0.81346271);
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Resizable table columns: [Item, Category, Monthly, Annual, Recur, Actions]
   const [colWidths, setColWidths] = useState<number[]>([320, 160, 110, 110, 150, 48]);
   const resizingCol = useRef<{ idx: number; startX: number; startW: number } | null>(null);
@@ -1425,7 +1439,7 @@ export default function Finances() {
     try { return parseFloat(localStorage.getItem("nw-btc") || "0"); } catch { return 0; }
   });
   const [coinbaseBtcHoldings, setCoinbaseBtcHoldings] = useState<number>(() => {
-    try { return parseFloat(localStorage.getItem("nw-coinbase-btc") || "1.01092677"); } catch { return 1.01092677; }
+    try { return parseFloat(localStorage.getItem("nw-coinbase-btc") || "0.81346271"); } catch { return 0.81346271; }
   });
   const [vtsaxHoldings, setVtsaxHoldings] = useState<number>(() => {
     try { return parseFloat(localStorage.getItem("nw-vtsax") || "146.857"); } catch { return 146.857; }
