@@ -1427,6 +1427,19 @@ export default function Finances() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // One-time migration: Dec 15 2026 — 2605 Plumbago Ct manual sell-price estimate set to $642,000. Forces the value on all devices.
+  useEffect(() => {
+    try {
+      const MIGRATION_KEY = "nw-migration-20261215-plumbago-value";
+      if (!localStorage.getItem(MIGRATION_KEY)) {
+        localStorage.setItem("nw-home-value", "642000");
+        localStorage.setItem(MIGRATION_KEY, "1");
+        setHomeEstValue(642000);
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Resizable table columns: [Item, Category, Monthly, Annual, Recur, Actions]
   const [colWidths, setColWidths] = useState<number[]>([320, 160, 110, 110, 150, 48]);
   const resizingCol = useRef<{ idx: number; startX: number; startW: number } | null>(null);
@@ -1473,7 +1486,7 @@ export default function Finances() {
     try { return localStorage.getItem("nw-home-address") || "2605 Plumbago Court, Rocklin, CA 95677"; } catch { return "2605 Plumbago Court, Rocklin, CA 95677"; }
   });
   const [homeEstValue, setHomeEstValue] = useState<number>(() => {
-    try { return parseFloat(localStorage.getItem("nw-home-value") || "645000"); } catch { return 645000; }
+    try { return parseFloat(localStorage.getItem("nw-home-value") || "642000"); } catch { return 642000; }
   });
   const [homeLoanBalance, setHomeLoanBalance] = useState<number>(() => {
     try { return parseFloat(localStorage.getItem("nw-home-loan") || "602000"); } catch { return 602000; }
@@ -6026,7 +6039,7 @@ export default function Finances() {
                                 <Input type="number" min="0" step="1000" value={homeEstValue}
                                   onChange={e => { const v = parseFloat(e.target.value)||0; setHomeEstValue(v); try { localStorage.setItem("nw-home-value", String(v)); } catch {} }}
                                   className="bg-slate-900/50 border-slate-600 text-white h-9 text-sm" />
-                                <p className="text-[10px] text-slate-500 mt-1">Manual entry · last updated Sep 2026</p>
+                                <p className="text-[10px] text-slate-500 mt-1">Manual entry · last updated Dec 2026</p>
                               </div>
                               <div>
                                 <Label className="text-slate-300 text-xs mb-1 block">Loan Balance ($)</Label>

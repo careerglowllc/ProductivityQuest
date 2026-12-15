@@ -20,3 +20,13 @@ test("Coinbase BTC is set to 0.81346271 on every device by a one-time migration,
   assert.ok(dashboard.includes('readNum("nw-coinbase-btc", 0.81346271)'));
   assert.ok(!finances.includes('"nw-coinbase-btc") || "1.01092677"') && !dashboard.includes('"nw-coinbase-btc", 1.01092677'), "no stale default");
 });
+
+test("the 2605 Plumbago Ct estimated sale price is $642,000 on every device, and the default everywhere it is read", () => {
+  const dashboard = readFileSync(new URL("../pages/dashboard.tsx", import.meta.url), "utf8");
+  const migration = finances.indexOf('const MIGRATION_KEY = "nw-migration-20261215-plumbago-value";');
+  assert.ok(migration > finances.indexOf('const MIGRATION_KEY = "nw-migration-20260928-plumbago-value";'), "runs after the earlier $645,000 one");
+  const body = finances.slice(migration, finances.indexOf("}, []);", migration));
+  assert.ok(body.includes('localStorage.setItem("nw-home-value", "642000");') && body.includes("setHomeEstValue(642000);"));
+  assert.ok(finances.includes('localStorage.getItem("nw-home-value") || "642000"'));
+  assert.ok(dashboard.includes('readNum("nw-home-value", 642000)'));
+});

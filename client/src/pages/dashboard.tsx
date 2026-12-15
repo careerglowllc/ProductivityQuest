@@ -412,7 +412,7 @@ function useFireGoal() {
   const rothIraValue = (readNum("nw-roth-ibit", 697) * ibitPrice) + (readNum("nw-roth-vtsax", 145.188) * vtsaxPrice);
   const k401Value = readNum("nw-401k-sso", 1734.032) * viiixPrice;
 
-  const homeEstValue = readNum("nw-home-value", 640000);
+  const homeEstValue = readNum("nw-home-value", 642000);
   const homeLoanBalance = readNum("nw-home-loan", 607798.98);
   const homeEscrowBalance = readNum("nw-home-escrow", 2544.22);
   const homePurchasePrice = readNum("nw-home-purchase", 636000);
