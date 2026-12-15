@@ -6,7 +6,7 @@ const { neon } = require('@neondatabase/serverless');
 
 const FINANCE_DATA = [
   { item: "Spotify", category: "Entertainment", monthlyCost: 1300, recurType: "Monthly" },
-  { item: "Gas placeholder while in bay", category: "Transportation", monthlyCost: 5000, recurType: "Monthly" },
+  { item: "Gas Expense Estimate", category: "Transportation", monthlyCost: 5000, recurType: "Monthly" },
   { item: "Charity (Giving What We Can/Effective Altruism)", category: "Charity", monthlyCost: 500, recurType: "Monthly" },
   { item: "Charity (Wikipedia)", category: "Charity", monthlyCost: 960, recurType: "Monthly" },
   { item: "Amazon Prime Personal", category: "General", monthlyCost: 1166, recurType: "Yearly (Amortized)" },
