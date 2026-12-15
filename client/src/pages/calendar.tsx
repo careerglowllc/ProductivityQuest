@@ -37,7 +37,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { QuestTypeIcon } from "@/components/quest-type-chooser";
+import { RemindersStrip } from "@/components/reminders-strip";
+import { TaskDetailModal } from "@/components/task-detail-modal";
 import { questTypeLabel } from "@shared/quest-type";
+import { reminderShowsToday, sortReminders } from "@shared/quest-schedule";
 
 // ─── Types ──────────────────────────────────────────────────────────────
 
@@ -298,6 +301,12 @@ export default function CalendarPage() {
 
   // ── Data fetching ──
   const { data: settings } = useQuery<any>({ queryKey: ["/api/settings"] });
+  const { data: tasks = [] } = useQuery<any[]>({ queryKey: ["/api/tasks"] });
+  const [detailTaskId, setDetailTaskId] = useState<number | null>(null);
+  const reminders = useMemo(() => {
+    const now = new Date();
+    return { now, list: sortReminders(tasks.filter((task) => reminderShowsToday(task, now)), now) };
+  }, [tasks]);
 
   const { data: calendarData, isLoading } = useQuery<{ events: CalendarEvent[]; stats?: any }>({
     queryKey: [`/api/google-calendar/events?year=${year}&month=${month}`],
@@ -865,6 +874,8 @@ export default function CalendarPage() {
             ))}
           </div>
 
+          <RemindersStrip reminders={reminders.list} now={reminders.now} onOpen={setDetailTaskId} className={`flex-shrink-0 ${isMobile ? "mx-2 mb-1" : "mb-4"}`} />
+
           {isLoading && <div className="flex-1 flex items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-400" /></div>}
 
           {!isLoading && view === "month" && (
@@ -916,6 +927,14 @@ export default function CalendarPage() {
           </div>
         )}
       </div>
+
+      {detailTaskId && (
+        <TaskDetailModal
+          task={tasks.find((task) => task.id === detailTaskId)}
+          open
+          onOpenChange={(open) => { if (!open) setDetailTaskId(null); }}
+        />
+      )}
 
       {selectedEvent && (
         <EventDetailSheet

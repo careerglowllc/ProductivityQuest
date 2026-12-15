@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { REMINDER_MODE_COPY, ReminderTimingPicker } from "./reminder-timing";
 import { TodaysReminders } from "./todays-reminders";
+import { RemindersStrip } from "./reminders-strip";
 
 const read = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
 const pressed = (html: string, mode: string) => new RegExp(`data-reminder-mode="${mode}" aria-pressed="true"`).test(html);
@@ -73,6 +74,42 @@ test("editing a reminder: change the timing, which needs the date first, and see
 test("the Smart Focus strip uses the same rule and label, and Overdue to Today leaves a reminder on a date alone", () => {
   const home = read("../pages/home.tsx");
   assert.ok(home.includes("reminderShowsToday(task, reminderNow)") && home.includes("), reminderNow)\n    : [];"), "filtered and sorted by the window");
-  assert.ok(home.includes("{dateReminderLabel(task, reminderNow) && ("));
+  assert.ok(home.includes("now={reminderNow}"));
+  assert.ok(read("./reminders-strip.tsx").includes("{dateReminderLabel(task, now) && ("));
   assert.ok(home.includes("if (t.completed || t.recycled || !t.dueDate || isDateReminder(t)) return false;"));
+});
+
+const withStorage = (stored: Record<string, string>, run: () => void) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key: string) => stored[key] ?? null, setItem: () => {} } });
+  try { run(); } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original); else delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
+};
+
+test("the reminders strip shows a count, the day label, and collapses when it was left closed", () => {
+  const now = new Date(2026, 10, 9, 9, 0);
+  const reminders = [
+    { id: 1, title: "Good Posture", emoji: "🧘", questType: "reminder" },
+    { id: 2, title: "Dentist", questType: "reminder", reminderMode: "on-date", dueDate: new Date(Date.UTC(2026, 10, 9)).toISOString() },
+  ];
+  withStorage({}, () => {
+    const html = renderToStaticMarkup(<RemindersStrip reminders={reminders} now={now} onOpen={() => {}} />);
+    assert.ok(html.includes('data-testid="reminders-strip"') && html.includes(">Reminders<") && html.includes(">2<"));
+    assert.ok(html.includes("🧘 Good Posture") && html.includes("Dentist"));
+    assert.match(html, /data-testid="reminder-day-label"[^>]*>· Today</);
+  });
+  withStorage({ remindersOpen: "false" }, () => {
+    const html = renderToStaticMarkup(<RemindersStrip reminders={reminders} now={now} onOpen={() => {}} />);
+    assert.ok(html.includes('aria-expanded="false"') && !html.includes("Good Posture"), "header only");
+  });
+  withStorage({}, () => assert.equal(renderToStaticMarkup(<RemindersStrip reminders={[]} now={now} onOpen={() => {}} />), "", "nothing without reminders"));
+});
+
+test("the Calendar page shows the same strip under its header, above the grid, and opens a reminder's details", () => {
+  const calendar = read("../pages/calendar.tsx");
+  assert.ok(calendar.includes("sortReminders(tasks.filter((task) => reminderShowsToday(task, now)), now)"), "same rule as the Quests page");
+  assert.ok(calendar.indexOf("{/* View switcher */}") < calendar.indexOf("<RemindersStrip") && calendar.indexOf("<RemindersStrip") < calendar.indexOf("{!isLoading && view === \"month\""), "between the header and the grid");
+  assert.ok(calendar.includes("onOpen={setDetailTaskId}") && calendar.includes("<TaskDetailModal"));
+  assert.ok(read("../pages/home.tsx").includes("<RemindersStrip reminders={reminderQuests}"), "the Quests page uses the shared component");
 });

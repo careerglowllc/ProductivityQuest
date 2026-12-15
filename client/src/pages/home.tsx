@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
-import { Trophy, Calendar, ShoppingCart, TrendingUp, Clock, ArrowUpDown, CalendarDays, AlertTriangle, Download, Upload, CheckCircle, Trash2, Search, Tag, FileSpreadsheet, CheckSquare, XSquare, LayoutGrid, List, ArrowRight, X, Filter, MoreHorizontal, CalendarClock, Briefcase, User, Check, Loader2, BellRing, ListChecks, Sparkles, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import { Trophy, Calendar, ShoppingCart, TrendingUp, Clock, ArrowUpDown, CalendarDays, AlertTriangle, Download, Upload, CheckCircle, Trash2, Search, Tag, FileSpreadsheet, CheckSquare, XSquare, LayoutGrid, List, ArrowRight, X, Filter, MoreHorizontal, CalendarClock, Briefcase, User, Check, Loader2, BellRing, ListChecks, Sparkles, RefreshCw } from "lucide-react";
 import { TaskCard } from "@/components/task-card";
 import { SelectedFeedbackAction } from "@/components/smart-focus/selected-feedback-action";
 import { focusView, showsSortControl } from "@/components/smart-focus/focus-gate";
@@ -21,6 +21,7 @@ import { selectFocus } from "@/components/smart-focus/select-focus";
 import { visibleFocusReason } from "@/components/smart-focus/focus-reason";
 import { focusFingerprint as buildFocusFingerprint } from "@/components/smart-focus/focus-fingerprint";
 import { TaskDetailModal } from "@/components/task-detail-modal";
+import { RemindersStrip } from "@/components/reminders-strip";
 import { ItemShopModal } from "@/components/item-shop-modal";
 import { CalendarSyncModal } from "@/components/calendar-sync-modal";
 import { CompletionAnimation } from "@/components/completion-animation";
@@ -37,7 +38,7 @@ import { apiRequest, invalidateCalendarEvents } from "@/lib/queryClient";
 import { useTheme } from "@/contexts/theme-context";
 import type { CSVExport } from "@/lib/csv-export";
 import { DEFAULT_QUEST_TYPE, QUEST_TYPES, QUEST_TYPE_LABELS, compareByDueDateThenImportance, isQuestType, type QuestType } from "@shared/quest-type";
-import { FOCUS_BAND_HINTS, dateReminderLabel, isDateReminder, isOnTodaysList, isReminder, reminderShowsToday, reschedulePatch, smartFocus, sortReminders, sortUpcoming, dayStart, type FocusBand } from "@shared/quest-schedule";
+import { FOCUS_BAND_HINTS, isDateReminder, isOnTodaysList, isReminder, reminderShowsToday, reschedulePatch, smartFocus, sortReminders, sortUpcoming, dayStart, type FocusBand } from "@shared/quest-schedule";
 import { childrenAtStake, planChildren, type ChildrenAtStake, type ChildrenChoice } from "@shared/questline-delete";
 import { DeleteChildrenDialog } from "@/components/quest-delete-children-dialog";
 
@@ -125,9 +126,6 @@ export default function Home() {
     }
     return "smart";
   });
-  // The reminders strip is open by default; the choice is remembered.
-  const [remindersOpen, setRemindersOpen] = useState(() => localStorage.getItem('remindersOpen') !== 'false');
-  useEffect(() => { localStorage.setItem('remindersOpen', String(remindersOpen)); }, [remindersOpen]);
   // Reminders live in their strip, so quest lists and counts leave them out until this is switched on.
   const [showReminders, setShowReminders] = useState(() => localStorage.getItem('questsShowReminders') === 'true');
   useEffect(() => { localStorage.setItem('questsShowReminders', String(showReminders)); }, [showReminders]);
@@ -2148,42 +2146,8 @@ export default function Home() {
         reminderShowsToday(task, reminderNow)
         && (!reminderQuery || `${task.title ?? ""} ${task.description ?? ""}`.toLowerCase().includes(reminderQuery))), reminderNow)
     : [];
-  const renderReminders = () => reminderQuests.length === 0 ? null : (
-    <section data-testid="reminders-strip" className={`rounded-[10px] border border-[var(--dash-line)] bg-[var(--dash-surface)] px-3 py-1.5 ${isMobile ? "mb-1.5" : "mb-3"}`}>
-      <button
-        type="button"
-        onClick={() => setRemindersOpen((open) => !open)}
-        aria-expanded={remindersOpen}
-        aria-controls="reminders-list"
-        className="dash-focus flex w-full items-center gap-1.5 rounded text-left"
-      >
-        {remindersOpen
-          ? <ChevronDown aria-hidden className="h-3 w-3 text-[var(--dash-muted)]" />
-          : <ChevronRight aria-hidden className="h-3 w-3 text-[var(--dash-muted)]" />}
-        <BellRing aria-hidden className="h-3 w-3 text-[var(--dash-muted)]" />
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--dash-muted)]">Reminders</span>
-        <span className="dash-mono text-[11px] text-[var(--dash-muted)]">{reminderQuests.length}</span>
-      </button>
-      {remindersOpen && (
-        <ul id="reminders-list" className="mt-1.5 flex max-h-28 flex-wrap gap-x-3 gap-y-1 overflow-y-auto">
-          {reminderQuests.map((task: any) => (
-            <li key={task.id} className="max-w-full">
-              <button
-                type="button"
-                onClick={() => setDetailTaskId(task.id)}
-                title={task.title}
-                className="dash-focus max-w-full truncate rounded text-[11px] leading-tight text-[var(--dash-ink)] hover:text-[var(--dash-violet)] hover:underline"
-              >
-                {task.emoji ? `${task.emoji} ` : ""}{task.title}
-                {dateReminderLabel(task, reminderNow) && (
-                  <span data-testid="reminder-day-label" className="ml-1 font-semibold text-[var(--dash-amber)]">· {dateReminderLabel(task, reminderNow)}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+  const renderReminders = () => (
+    <RemindersStrip reminders={reminderQuests} now={reminderNow} onOpen={setDetailTaskId} className={isMobile ? "mb-1.5" : "mb-3"} />
   );
   const renderQuestCard = (task: any, compact = false) => (
     <TaskCard
