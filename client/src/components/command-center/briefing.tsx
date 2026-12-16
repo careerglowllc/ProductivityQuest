@@ -138,7 +138,7 @@ export function entryBlocks(entry: CommandEntry, onEdit: () => void, reduced: bo
     if (hasCapital) blocks.push({ id: "capital", label: "Capital ladder", half: true, numbered: true, jump: { anchor: "cc-capital", label: "Capital" }, render: n => <Section title="Capital ladder" number={n} icon={<Layers3 />} id="cc-capital"><CapitalLadder steps={capitalLadder!} /></Section> });
     if (hasLoop) blocks.push({ id: "loop", label: "Compounding loop", half: true, numbered: true, jump: hasCapital ? undefined : { anchor: "cc-capital", label: "Capital" }, render: n => <Section title="Compounding loop" number={n} icon={<Repeat2 />} id={hasCapital ? undefined : "cc-capital"}><LoopDiagram steps={compoundCycle!} /><Flow items={compoundCycle!} /><div className="cc-decision"><b>Loop, not a one-off</b>Return to the first step with the lessons from the last.</div></Section> });
     if (hasSuccess) blocks.push({ id: "success", label: "Definition of success", numbered: true, jump: { anchor: "cc-success", label: "Success" }, render: n => <Section title="Definition of success" number={n} icon={<CheckCheck />} id="cc-success"><SuccessChecks items={success!} /></Section> });
-  } else {
+  } else if (entry.allocation.length > 0) {
     blocks.push({ id: "attention", label: "Attention allocation", render: () => <AttentionAllocation entry={entry} onEdit={onEdit} /> });
   }
   if (entry.notes.trim()) blocks.push({ id: "notes", label: "Private field notes", render: () => <Section title="Private field notes" icon={<Pencil />}><p className="cc-notes">{entry.notes}</p></Section> });

@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { Link } from "wouter";
-import { ArrowRight, BookMarked, BookOpen, ClipboardList, Dumbbell, Flame, Heart, HeartHandshake, Quote, Radar, Sparkles, Weight, Zap } from "lucide-react";
+import { ArrowRight, BookMarked, BookOpen, Dumbbell, Flame, Heart, HeartHandshake, Quote, Radar, Weight, Zap } from "lucide-react";
 import { JournalShell, JournalHero } from "@/components/journal-ui";
 
 type Destination = { title: string; description: string; path: string; icon: ComponentType<{ className?: string }>; tone: "sage" | "rose"; eyebrow: string };
@@ -15,7 +15,6 @@ export const MAIN_DESTINATIONS: Destination[] = [
 export const QUICK_DESTINATIONS: { title: string; path: string; icon: ComponentType<{ className?: string }>; tone: "sage" | "rose" }[] = [
   { title: "Journal Essays", path: "/journal/essays", icon: BookOpen, tone: "sage" },
   { title: "Gratitude Journal", path: "/journal/gratitude", icon: Heart, tone: "rose" },
-  { title: "Weekly Deep Planning", path: "/journal/weekly-planning", icon: ClipboardList, tone: "rose" },
   { title: "Inspirational Quotes", path: "/journal/quotes", icon: Quote, tone: "rose" },
   { title: "Sparks", path: "/journal/sparks", icon: Zap, tone: "sage" },
   { title: "Reference Beliefs", path: "/reference-beliefs", icon: BookMarked, tone: "sage" },
@@ -74,7 +73,7 @@ export default function JournalHomePage() {
         ))}
       </nav>
 
-      <nav aria-label="More journal spaces" className="mt-2 grid grid-cols-3 gap-2 sm:mt-4 sm:grid-cols-6 sm:gap-3">
+      <nav aria-label="More journal spaces" className="mt-2 grid grid-cols-3 gap-2 sm:mt-4 sm:grid-cols-5 sm:gap-3">
         {QUICK_DESTINATIONS.map(({ title, path, icon: Icon, tone }) => (
           <Link key={path} href={path} className={quickClass}>
             <span className={`${quickIconClass} ${TONES[tone]}`}>

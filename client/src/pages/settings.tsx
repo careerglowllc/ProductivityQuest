@@ -23,7 +23,6 @@ import { buildQuestlinesCSVExport } from "@/pages/campaigns";
 import { buildReferenceBeliefsCSVExport } from "@/pages/reference-beliefs";
 import { buildGratitudeCSVExport } from "@/pages/journal-gratitude";
 import { buildDailyGlewCSVExport } from "@/pages/journal-daily-gews";
-import { buildWeeklyPlanningCSVExport } from "@/pages/journal-weekly-planning";
 import { buildExcitementCSVExport, buildEmpoweringThoughtsCSVExport } from "@/lib/journal-sparks";
 import { buildQuotesCSVExport } from "@/lib/quotes";
 import { buildJournalCSVExport } from "@/pages/journal";
@@ -51,7 +50,6 @@ async function exportAllAsZip() {
     Promise.resolve(buildGratitudeCSVExport()),
     Promise.resolve(buildExcitementCSVExport()),
     Promise.resolve(buildDailyGlewCSVExport()),
-    Promise.resolve(buildWeeklyPlanningCSVExport()),
     Promise.resolve(buildEmpoweringThoughtsCSVExport()),
     Promise.resolve(buildQuotesCSVExport()),
     Promise.resolve(buildJournalCSVExport()),

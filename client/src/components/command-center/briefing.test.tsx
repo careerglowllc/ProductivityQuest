@@ -146,10 +146,15 @@ test("without ventures the attention plan stands alone when there is one, and is
   assert.deepEqual(blockIds(render(bare, { allocation: [{ name: "All", value: 100 }] })).slice(0, 1), ["attention"]);
 });
 
-test("an entry without a briefing is a board too: its attention plan and its notes", () => {
-  const html = renderToStaticMarkup(<EntryBoard entry={{ ...entry(full), briefing: undefined, notes: "Plain notes" }} onEdit={() => {}} />);
-  assert.deepEqual(blockIds(html), ["attention", "notes"]);
-  assert.ok(html.includes("Plain notes") && !html.includes('aria-label="Jump to a section"'));
+test("an entry without a briefing is a board too: its notes, and its attention plan only when it has one", () => {
+  const plain = renderToStaticMarkup(<EntryBoard entry={{ ...entry(full), briefing: undefined, notes: "Plain notes" }} onEdit={() => {}} />);
+  assert.deepEqual(blockIds(plain), ["notes"], "an essay log reads as just the essay");
+  assert.ok(plain.includes("Plain notes") && !plain.includes('aria-label="Jump to a section"'));
+  const planned = renderToStaticMarkup(<EntryBoard entry={{ ...entry(full), briefing: undefined, notes: "Plain notes", allocation: [{ name: "Focus", value: 100 }] }} onEdit={() => {}} />);
+  assert.deepEqual(blockIds(planned), ["attention", "notes"]);
+  const long = "Weekly Reflections Sync\n\nSeptember 13, 2026\n\n" + "A paragraph of the essay.\n\n".repeat(1200);
+  const essay = renderToStaticMarkup(<EntryBoard entry={{ ...entry(full), briefing: undefined, notes: long }} onEdit={() => {}} />);
+  assert.ok(essay.includes('<p class="cc-notes">Weekly Reflections Sync\n\nSeptember 13, 2026'), "paragraph breaks are kept as written");
 });
 
 test("the mission block shows only while the briefing has a north star or objective, and the venture map's objective follows", () => {

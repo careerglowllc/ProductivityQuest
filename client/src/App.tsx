@@ -37,7 +37,6 @@ import JournalDailyGlewPage from "@/pages/journal-daily-gews";
 import JournalSparksPage from "@/pages/journal-sparks";
 import JournalQuotesPage from "@/pages/journal-quotes";
 import JournalGratitudePage from "@/pages/journal-gratitude";
-import JournalWeeklyPlanningPage from "@/pages/journal-weekly-planning";
 import RecyclingBin from "@/pages/recycling-bin";
 import CompletedBin from "@/pages/completed-bin";
 import Finances from "@/pages/finances";
@@ -220,7 +219,7 @@ function Router() {
             <Route path="/journal/excitement">
               {() => <Redirect to="/journal/sparks" />}
             </Route>
-            <Route path="/journal/weekly-planning" component={JournalWeeklyPlanningPage} />
+            <Route path="/journal/weekly-planning">{() => <Redirect to="/command-center" />}</Route>
             <Route path="/reference-beliefs" component={ReferenceBeliefsPage} />
             <Route path="/recipes" component={RecipesPage} />
             <Route path="/finances" component={() => (

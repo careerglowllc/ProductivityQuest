@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, CheckSquare, Calendar, Sparkles, DollarSign, BookOpen, Crown,
-  ShoppingCart, Users, Compass, Dumbbell, Flame, HeartHandshake, Heart, Zap, ClipboardList, BookMarked, Settings, Trophy, Radar, Quote,
+  ShoppingCart, Users, Compass, Dumbbell, Flame, HeartHandshake, Heart, Zap, BookMarked, Settings, Trophy, Radar, Quote,
 } from "lucide-react";
 
 export type NavLink = { label: string; path: string; icon: any };
@@ -14,7 +14,6 @@ export const JOURNAL_SUBLINKS: (NavLink & { colorClass: string })[] = [
   { label: "Sparks (Excitement & Empowering Thoughts)", path: "/journal/sparks", icon: Zap, colorClass: "text-orange-400" },
   { label: "Inspirational Quotes", path: "/journal/quotes", icon: Quote, colorClass: "text-amber-400" },
   { label: "Gratitude Journal", path: "/journal/gratitude", icon: Heart, colorClass: "text-pink-400" },
-  { label: "Weekly Deep Planning", path: "/journal/weekly-planning", icon: ClipboardList, colorClass: "text-amber-400" },
   { label: "Reference Beliefs", path: "/reference-beliefs", icon: BookMarked, colorClass: "text-amber-400" },
 ];
 

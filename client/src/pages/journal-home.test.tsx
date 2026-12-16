@@ -26,21 +26,34 @@ test("Daily GLEW and the Command Center are the two main cards, side by side", (
   assert.ok(main.includes("Daily GLEW") && main.includes("Command Center") && main.includes("Private strategy debriefs"), "with their descriptions");
 });
 
-test("the six other spaces are small buttons that share one row underneath the two main cards", () => {
-  assert.deepEqual(QUICK_DESTINATIONS.map((d) => d.title), ["Journal Essays", "Gratitude Journal", "Weekly Deep Planning", "Inspirational Quotes", "Sparks", "Reference Beliefs"]);
+test("the other spaces are small buttons that share one row underneath the two main cards", () => {
+  assert.deepEqual(QUICK_DESTINATIONS.map((d) => d.title), ["Journal Essays", "Gratitude Journal", "Inspirational Quotes", "Sparks", "Reference Beliefs"]);
   const quick = html.slice(html.indexOf('aria-label="More journal spaces"'), html.indexOf('aria-label="Body logs"'));
-  assert.match(quick, /aria-label="More journal spaces" class="[^"]*sm:grid-cols-6/, "six across in one row");
+  assert.match(quick, /aria-label="More journal spaces" class="[^"]*sm:grid-cols-5/, "all of them across in one row");
   for (const { title, path } of QUICK_DESTINATIONS) assert.match(quick, new RegExp(`<a[^>]*href="${path}"[^>]*>(?:(?!</a>).)*${title}`), title);
-  assert.equal((quick.match(/<a /g) ?? []).length, 6);
+  assert.equal((quick.match(/<a /g) ?? []).length, 5);
   assert.ok(!quick.includes("sm:block"), "no descriptions: they are small buttons");
   assert.ok(html.indexOf('aria-label="Journal sections"') < html.indexOf('aria-label="More journal spaces"'), "below the main cards");
 });
 
 test("the weightlifting, calorie and weight log buttons are the row under that, and every destination is still linked", () => {
   assert.ok(html.indexOf('aria-label="More journal spaces"') < html.indexOf('aria-label="Body logs"'));
-  for (const path of ["/journal/essays", "/journal/daily-glew", "/journal/gratitude", "/journal/sparks", "/journal/quotes", "/journal/weekly-planning", "/reference-beliefs", "/command-center"]) {
+  for (const path of ["/journal/essays", "/journal/daily-glew", "/journal/gratitude", "/journal/sparks", "/journal/quotes", "/reference-beliefs", "/command-center"]) {
     assert.equal((html.match(new RegExp(`href="${path}"`, "g")) ?? []).length, 1, `${path} once`);
   }
+});
+
+test("Weekly Deep Planning is gone: no page, no links, no export, and old links land on the Command Center that holds its entry", async () => {
+  const { existsSync, readFileSync } = await import("node:fs");
+  assert.equal(existsSync(new URL("./journal-weekly-planning.tsx", import.meta.url)), false);
+  assert.ok(!html.includes("weekly-planning") && !html.includes("Weekly Deep Planning"));
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  for (const file of ["../components/journal-ui.tsx", "../components/nav-config.ts", "./more.tsx", "./journal.tsx", "./settings.tsx"]) {
+    assert.ok(!/weekly-planning|WeeklyPlanning/.test(read(file)), file);
+  }
+  const app = read("../App.tsx");
+  assert.ok(app.includes('<Route path="/journal/weekly-planning">{() => <Redirect to="/command-center" />}</Route>'));
+  assert.ok(!app.includes("JournalWeeklyPlanningPage"));
 });
 
 test("each log button goes to a page that exists", async () => {

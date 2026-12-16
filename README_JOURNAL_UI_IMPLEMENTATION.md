@@ -22,7 +22,6 @@ The production route map represented by the Journal navigation is:
 | `/journal/empowering-thoughts` | Current empowering thoughts/beliefs |
 | `/journal/gratitude` | This experience; the primary implementation target |
 | `/journal/excitement` | Excitement journal |
-| `/journal/weekly-planning` | Weekly deep planning |
 | `/reference-beliefs` | Reference beliefs |
 | `/accomplishments` | Accomplishments |
 | `/explore` | Explore |

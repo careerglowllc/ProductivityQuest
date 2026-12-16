@@ -39,7 +39,6 @@ import { buildDailyGlewCSVExport } from "@/pages/journal-daily-gews";
 import { buildGratitudeCSVExport } from "@/pages/journal-gratitude";
 import { buildExcitementCSVExport, buildEmpoweringThoughtsCSVExport } from "@/lib/journal-sparks";
 import { buildQuotesCSVExport } from "@/lib/quotes";
-import { buildWeeklyPlanningCSVExport } from "@/pages/journal-weekly-planning";
 import { buildReferenceBeliefsCSVExport } from "@/pages/reference-beliefs";
 import { JournalShell, JournalHero, JournalBackLink } from "@/components/journal-ui";
 
@@ -245,7 +244,6 @@ export default function JournalPage() {
         buildExcitementCSVExport(),
         buildEmpoweringThoughtsCSVExport(),
         buildQuotesCSVExport(),
-        buildWeeklyPlanningCSVExport(),
         buildReferenceBeliefsCSVExport(),
       ];
       for (const exp of exports) {

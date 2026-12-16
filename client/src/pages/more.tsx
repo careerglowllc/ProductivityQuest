@@ -22,7 +22,6 @@ import {
   HeartHandshake,
   Heart,
   Zap,
-  ClipboardList,
   Archive,
   Quote,
 } from "lucide-react";
@@ -68,7 +67,6 @@ const SECTIONS: { title: string; links: NavLink[] }[] = [
       { name: "Sparks", path: "/journal/sparks", icon: Zap, color: "orange", description: "Excitement, empowering thoughts & Daily GLEW exciteds" },
       { name: "Inspirational Quotes", path: "/journal/quotes", icon: Quote, color: "orange", description: "Your quotes, with one picked each day" },
       { name: "Gratitude Journal", path: "/journal/gratitude", icon: Heart, color: "orange", description: "A running list of things you're grateful for" },
-      { name: "Weekly Deep Planning", path: "/journal/weekly-planning", icon: ClipboardList, color: "orange", description: "One deep-dive reflection & plan per week" },
       { name: "Reference Beliefs", path: "/reference-beliefs", icon: BookMarked, color: "orange", description: "Principles & reference notes" },
       { name: "Accomplishments", path: "/accomplishments", icon: Trophy, color: "yellow", description: "Milestones reached" },
       { name: "Explore", path: "/explore", icon: Compass, color: "cyan", description: "Places & travel" },
