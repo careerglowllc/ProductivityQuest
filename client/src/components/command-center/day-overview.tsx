@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, GripVertical, LayoutGrid, Moon, Pencil } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { dayOverviewInput, type CommandEntry, type DayOverview, type DayOverviewInput, type OverviewLayout } from "@shared/command-center";
-import { dayBreakdown, dayGoals, evenWeights, formatHours, hoursLabel, HOURS_PER_DAY, priorityBars, totalWeights, WORKING_HOURS_PER_DAY, type Weights } from "@/lib/command-overview";
+import { dayBreakdown, dayGoals, evenWeights, formatHours, hoursLabel, HOURS_PER_DAY, priorityBars, totalWeights, weightsFromUnit, weightsInUnit, WORKING_HOURS_PER_DAY, type EntryUnit, type Weights } from "@/lib/command-overview";
 import { moveBlock, resolveBlockOrder } from "@/lib/command-block-order";
 import { allocationColors } from "./briefing";
 import { categories } from "./categories";
@@ -13,6 +13,10 @@ const colorOf = (category: Category) => allocationColors[categories.findIndex(c 
 const formatDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 
 export const OVERVIEW_WIDGETS = ["bars", "donut"] as const;
+const UNIT_LABEL: Record<EntryUnit, string> = { percent: "%", hours: "hours", minutes: "minutes" };
+const UNIT_MAX: Record<EntryUnit, number> = { percent: 100, hours: WORKING_HOURS_PER_DAY, minutes: WORKING_HOURS_PER_DAY * 60 };
+const UNIT_STEP: Record<EntryUnit, string> = { percent: "any", hours: "any", minutes: "any" };
+const round1 = (value: number) => Math.round(value * 10) / 10;
 const widgetTitle = { bars: "Priority weighting", donut: "24-hour day" } as const;
 
 // A chart on the Overview that folds down to its heading and can be moved above or below the other, by drag or by its arrows.
@@ -80,13 +84,18 @@ export function DayOverviewPanel({ date, entries, overview, saving, error, onSav
   const arrange = (next: OverviewLayout) => { setLocalLayout(next); onLayoutChange?.(next); };
   const moveTo = (from: string, to: string) => { if (from !== to) arrange({ order: moveBlock(order, order.indexOf(from), order.indexOf(to)), collapsed: folded }); };
   const fold = (id: string) => arrange({ order, collapsed: folded.includes(id) ? folded.filter(other => other !== id) : [...folded, id] });
-  const [weights, setWeights] = useState<Weights>(overview?.weights ?? evenWeights());
+  const [amounts, setAmounts] = useState<Weights>(overview?.weights ?? evenWeights());
+  const [unit, setUnit] = useState<EntryUnit>("percent");
   const [text, setText] = useState<Record<Category, string>>(() => Object.fromEntries(categories.map(c => [c.id, overview?.goals?.[c.id] ?? ""])) as Record<Category, string>);
   const [problem, setProblem] = useState("");
+  // Whatever the unit, the weights are percents of the 16 waking hours; they and their total follow what is typed.
+  const weights = weightsFromUnit(amounts, unit);
   const total = totalWeights(weights);
+  const balanced = Math.abs(total - 100) < 0.01;
+  const changeUnit = (next: EntryUnit) => { setAmounts(weightsInUnit(weights, next)); setUnit(next); };
 
   const startEditing = () => {
-    setWeights(overview?.weights ?? evenWeights());
+    setAmounts(overview?.weights ?? evenWeights()); setUnit("percent");
     setText(Object.fromEntries(categories.map(c => [c.id, overview?.goals?.[c.id] ?? ""])) as Record<Category, string>);
     setProblem(""); setEditing(true);
   };
@@ -111,11 +120,19 @@ export function DayOverviewPanel({ date, entries, overview, saving, error, onSav
     {(editing || !overview) && <p className="cc-kicker" style={{ marginTop: 22 }}>Priority weighting</p>}
     {editing ? <form className="cc-overview-form" onSubmit={e => { e.preventDefault(); void submit(); }}>
       <fieldset disabled={saving} className="cc-form">
+        <div className="cc-unit-switch" role="group" aria-label="Enter priorities as">
+          <span className="cc-muted">Enter as</span>
+          {([["percent", "Percent"], ["hours", "Hours"], ["minutes", "Minutes"]] as const).map(([value, label]) =>
+            <button type="button" key={value} className={unit === value ? "active" : ""} aria-pressed={unit === value} onClick={() => changeUnit(value)}>{label}</button>)}
+        </div>
         {categories.map(c => <div className="cc-overview-row" key={c.id}>
-          <label>{c.label} (%)<input type="number" min={0} max={100} step="1" value={weights[c.id]} onChange={e => setWeights({ ...weights, [c.id]: e.target.value === "" ? 0 : Number(e.target.value) })} /></label>
+          <label>{c.label} ({UNIT_LABEL[unit]})<input type="number" min={0} max={UNIT_MAX[unit]} step={UNIT_STEP[unit]} value={amounts[c.id]} onChange={e => setAmounts({ ...amounts, [c.id]: e.target.value === "" ? 0 : Number(e.target.value) })} />
+            <small className="cc-muted cc-unit-equiv">= {unit === "percent" ? hoursLabel(weights[c.id]) : `${weights[c.id]}% · ${hoursLabel(weights[c.id])}`}</small></label>
           <label>Main goal<input maxLength={300} value={text[c.id]} placeholder={goals[c.id]?.fromOverview ? "" : (goals[c.id]?.text ?? "Taken from that day's entry")} onChange={e => setText({ ...text, [c.id]: e.target.value })} /></label>
         </div>)}
-        <p className={`cc-muted cc-overview-total ${Math.abs(total - 100) < 0.01 ? "" : "off"}`} role="status">Total {total}% {Math.abs(total - 100) < 0.01 ? "" : "· must be 100%"}</p>
+        <p className={`cc-muted cc-overview-total ${balanced ? "" : "off"}`} role="status">{unit === "percent"
+          ? <>Total {total}% {balanced ? "" : `· must be 100% (${total < 100 ? `${round1(100 - total)}% left` : `${round1(total - 100)}% over`})`}</>
+          : <>Total {formatHours(total / 100 * WORKING_HOURS_PER_DAY)} of {WORKING_HOURS_PER_DAY}h = {total}% {balanced ? "" : `· must be ${WORKING_HOURS_PER_DAY}h (${total < 100 ? `${formatHours((100 - total) / 100 * WORKING_HOURS_PER_DAY)} left` : `${formatHours((total - 100) / 100 * WORKING_HOURS_PER_DAY)} over`})`}</>}</p>
         {(problem || error) && <p role="alert" className="cc-overview-problem">{problem || error}</p>}
         <div className="cc-actions"><button type="submit" className="cc-button primary" disabled={saving}>{saving ? "Saving…" : "Save overview"}</button><button type="button" className="cc-button" onClick={() => setEditing(false)}>Cancel</button></div>
       </fieldset>

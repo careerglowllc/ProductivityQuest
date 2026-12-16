@@ -89,3 +89,27 @@ test("each chart folds, moves by arrows or drag, and the arrangement saves to th
   const page = read("../../pages/command-center.tsx");
   assert.ok(page.includes("layout={overviewLayout.layout} onLayoutChange={overviewLayout.save}"));
 });
+
+test("priorities can be entered as a percent, hours or minutes of the 16 waking hours, and come out as exact percents", async () => {
+  const { weightsFromUnit, weightsInUnit } = await import("@/lib/command-overview");
+  const weights = { finance: 40, "mental-health": 40, fitness: 5, relationships: 15 };
+  assert.deepEqual(weightsInUnit(weights, "hours"), { finance: 6.4, "mental-health": 6.4, fitness: 0.8, relationships: 2.4 });
+  assert.deepEqual(weightsInUnit(weights, "minutes"), { finance: 384, "mental-health": 384, fitness: 48, relationships: 144 });
+  assert.deepEqual(weightsFromUnit({ finance: 6.4, "mental-health": 6.4, fitness: 0.8, relationships: 2.4 }, "hours"), weights);
+  assert.deepEqual(weightsFromUnit({ finance: 384, "mental-health": 384, fitness: 48, relationships: 144 }, "minutes"), weights);
+  const awkward = weightsFromUnit({ finance: 5, "mental-health": 5, fitness: 3, relationships: 3 }, "hours");
+  assert.equal(Math.round(Object.values(awkward).reduce((a, b) => a + b, 0) * 100) / 100, 100, "16 hours always makes 100%, with the rounding gap on the biggest");
+  const short = weightsFromUnit({ finance: 4, "mental-health": 4, fitness: 2, relationships: 2 }, "hours");
+  assert.equal(Object.values(short).reduce((a, b) => a + b, 0), 75, "12 hours is 75%, which the 100% check still turns down");
+  assert.deepEqual(weightsFromUnit(weights, "percent"), weights);
+});
+
+test("the edit form has a Percent / Hours / Minutes switch, shows each amount's equivalent, and says how much time is left", () => {
+  const html = renderToStaticMarkup(<DayOverviewPanel date="2026-12-16" entries={[]} overview={overview} onSave={async () => {}} onOpen={() => {}} />);
+  assert.ok(!html.includes("cc-unit-switch"), "only while editing");
+  const source = read("./day-overview.tsx");
+  assert.ok(source.includes('aria-label="Enter priorities as"') && source.includes('[["percent", "Percent"], ["hours", "Hours"], ["minutes", "Minutes"]]'));
+  assert.ok(source.includes("const weights = weightsFromUnit(amounts, unit);") && source.includes("dayOverviewInput.safeParse({ weights, goals: text })"), "saved as percents whatever was typed");
+  assert.ok(source.includes(`percent: "any", hours: "any", minutes: "any"`), "any amount, not just whole steps, so the browser never blocks a save");
+  assert.ok(source.includes("left`") && source.includes("over`") && source.includes("must be ${WORKING_HOURS_PER_DAY}h"));
+});

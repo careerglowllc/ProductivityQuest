@@ -57,4 +57,26 @@ export function dayBreakdown(weights: Weights): DaySlice[] {
   return [...priorityBars(weights).map(({ category, percent }) => slice(category, percent / 100 * WORKING_HOURS_PER_DAY)), slice("sleep", SLEEP_HOURS)];
 }
 
+/** What the priorities are typed in: a percent, or hours or minutes of the 16 waking hours. */
+export type EntryUnit = "percent" | "hours" | "minutes";
+const UNIT_PER_PERCENT: Record<EntryUnit, number> = { percent: 1, hours: WORKING_HOURS_PER_DAY / 100, minutes: WORKING_HOURS_PER_DAY * 60 / 100 };
+const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
+
+/** Weights as the numbers to show in `unit`: 40% is 6.4 hours or 384 minutes. */
+export function weightsInUnit(weights: Weights, unit: EntryUnit): Weights {
+  return Object.fromEntries(commandCategories.map(category => [category, round(weights[category] * UNIT_PER_PERCENT[unit], unit === "hours" ? 2 : 1)])) as Weights;
+}
+
+/** Amounts typed in `unit` as percents of the 16 waking hours. Hours that add up to 16 give percents that add up to exactly 100. */
+export function weightsFromUnit(amounts: Weights, unit: EntryUnit): Weights {
+  if (unit === "percent") return { ...amounts };
+  const percents = Object.fromEntries(commandCategories.map(category => [category, round((Number(amounts[category]) || 0) / UNIT_PER_PERCENT[unit], 2)])) as Weights;
+  const gap = round(100 - totalWeights(percents), 2);
+  if (gap !== 0 && Math.abs(gap) <= 0.05) {
+    const biggest = commandCategories.reduce((best, category) => percents[category] > percents[best] ? category : best, commandCategories[0]);
+    percents[biggest] = round(percents[biggest] + gap, 2);
+  }
+  return percents;
+}
+
 export const evenWeights = (): Weights => ({ finance: 25, "mental-health": 25, fitness: 25, relationships: 25 });
