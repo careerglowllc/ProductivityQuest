@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { RankingLoader } from "@/components/ranking-loader";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { CompactSchedule } from "@/components/dash-schedule-compact";
@@ -1279,7 +1280,7 @@ export default function Dashboard() {
         <DashCardHead title="Top priority tasks" href="/tasks" linkLabel="View all" compact={isMobile} />
         <div className={`min-h-0 flex-1 overflow-y-auto ${isMobile ? "p-2" : "p-3"}`}>
           {topFocus.status === "loading" ? (
-            <p className={`${isMobile ? "py-4" : "py-8"} text-center text-sm text-[var(--dash-muted)]`}>Ranking your most important quests…</p>
+            <RankingLoader compact={isMobile} />
           ) : topTasks.length === 0 ? (
             <div className={`${isMobile ? "py-4" : "py-8"} text-center`}>
               <CheckCircle aria-hidden className={`mx-auto ${isMobile ? "mb-1.5 h-7 w-7" : "mb-3 h-10 w-10"} text-[var(--dash-mint)] opacity-50`} />
