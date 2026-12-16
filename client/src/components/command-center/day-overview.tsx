@@ -1,21 +1,85 @@
-import { useState } from "react";
-import { LayoutGrid, Pencil } from "lucide-react";
-import { dayOverviewInput, type CommandEntry, type DayOverview, type DayOverviewInput } from "@shared/command-center";
-import { dayGoals, evenWeights, hoursLabel, priorityBars, totalWeights, WORKING_HOURS_PER_DAY, type Weights } from "@/lib/command-overview";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, GripVertical, LayoutGrid, Moon, Pencil } from "lucide-react";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { dayOverviewInput, type CommandEntry, type DayOverview, type DayOverviewInput, type OverviewLayout } from "@shared/command-center";
+import { dayBreakdown, dayGoals, evenWeights, formatHours, hoursLabel, HOURS_PER_DAY, priorityBars, totalWeights, WORKING_HOURS_PER_DAY, type Weights } from "@/lib/command-overview";
+import { moveBlock, resolveBlockOrder } from "@/lib/command-block-order";
 import { allocationColors } from "./briefing";
 import { categories } from "./categories";
+import { useStill } from "./still";
 
 type Category = CommandEntry["category"];
 const colorOf = (category: Category) => allocationColors[categories.findIndex(c => c.id === category)];
 const formatDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 
+export const OVERVIEW_WIDGETS = ["bars", "donut"] as const;
+const widgetTitle = { bars: "Priority weighting", donut: "24-hour day" } as const;
+
+// A chart on the Overview that folds down to its heading and can be moved above or below the other, by drag or by its arrows.
+function ChartWidget({ id, title, folded, first, last, dragging, over, onFold, onMove, onOver, onDragStart, onDragEnd, onDropOn, children }: {
+  id: string; title: string; folded: boolean; first: boolean; last: boolean; dragging: boolean; over: boolean;
+  onFold: () => void; onMove: (delta: -1 | 1) => void; onOver: () => void; onDragStart: () => void; onDragEnd: () => void; onDropOn: () => void; children: ReactNode;
+}) {
+  return <div className={`cc-widget ${folded ? "cc-collapsed" : ""} ${over && !dragging ? "cc-drop-target" : ""} ${dragging ? "cc-dragging" : ""}`} data-widget={id}
+    onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; onOver(); }} onDrop={e => { e.preventDefault(); onDropOn(); }}>
+    <div className="cc-widget-head">
+      <p className="cc-kicker">{title}</p>
+      <div className="cc-widget-tools">
+        <button type="button" aria-label={`Move ${title} up`} disabled={first} onClick={() => onMove(-1)}><ChevronUp size={14} /></button>
+        <button type="button" aria-label={`Move ${title} down`} disabled={last} onClick={() => onMove(1)}><ChevronDown size={14} /></button>
+        <button type="button" className="cc-fold" aria-expanded={!folded} aria-label={`${folded ? "Expand" : "Collapse"} ${title}`} title={folded ? "Expand" : "Collapse"} onClick={onFold}>
+          {folded ? <ChevronsUpDown aria-hidden size={14} /> : <ChevronsDownUp aria-hidden size={14} />}
+        </button>
+        <button type="button" className="cc-grip" draggable aria-label={`Drag to move ${title}`} title="Drag to rearrange" onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); onDragStart(); }} onDragEnd={onDragEnd}><GripVertical aria-hidden size={14} /></button>
+      </div>
+    </div>
+    {!folded && <div className="cc-widget-body">{children}</div>}
+  </div>;
+}
+
+// The 24-hour day as a donut: the 16 waking hours split by priority, and 8 hours of sleep in a quiet grey.
+function DayDonut({ weights }: { weights: Weights }) {
+  const still = useStill();
+  const slices = dayBreakdown(weights).map(slice => {
+    const label = slice.key === "sleep" ? "Sleep" : categories.find(c => c.id === slice.key)!.label;
+    return { ...slice, label, fill: slice.key === "sleep" ? "var(--cc-sleep)" : colorOf(slice.key) };
+  });
+  const described = slices.map(s => `${s.label}: ${formatHours(s.hours)}, ${s.percentOfDay}% of the day`).join("; ");
+  return <div className="cc-day-donut">
+    <div className="cc-chart" role="img" aria-label={`24-hour day. ${described}`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart><Pie data={slices} dataKey="hours" nameKey="label" cx="50%" cy="50%" innerRadius={52} outerRadius={82} paddingAngle={2} startAngle={90} endAngle={-270}
+          isAnimationActive={!still} animationDuration={1000} animationEasing="ease-out" stroke="var(--cc-panel)" strokeWidth={2}>
+          {slices.map(s => <Cell key={s.key} fill={s.fill} />)}
+        </Pie><Tooltip formatter={(value: number, name: string) => [`${formatHours(value)} of ${HOURS_PER_DAY} hours`, name]} contentStyle={{ background: "var(--cc-panel)", border: "1px solid var(--cc-line)", color: "var(--cc-ink)", borderRadius: 5 }} /></PieChart>
+      </ResponsiveContainer>
+      <div className="cc-donut-center" aria-hidden="true"><strong>{HOURS_PER_DAY}h</strong><span>one day</span></div>
+    </div>
+    <ul className="cc-day-legend" aria-label="24-hour day legend">{slices.map(s => <li key={s.key} className={s.key === "sleep" ? "sleep" : ""}>
+      <i className="cc-swatch" style={{ background: s.fill }} /><span className="cc-day-legend-name">{s.key === "sleep" && <Moon aria-hidden size={12} />}{s.label}</span>
+      <strong>{formatHours(s.hours)}</strong><small>{s.percentOfDay}%</small>
+    </li>)}</ul>
+  </div>;
+}
+
 // One date at a glance: each category's main goal in a 2x2 grid, and how that date's attention is weighted across them.
-export function DayOverviewPanel({ date, entries, overview, saving, error, onSave, onOpen }: {
+export function DayOverviewPanel({ date, entries, overview, saving, error, onSave, onOpen, layout, onLayoutChange }: {
   date: string; entries: readonly CommandEntry[]; overview?: DayOverview; saving?: boolean; error?: string;
   onSave: (input: DayOverviewInput) => Promise<void>; onOpen: (category: Category) => void;
+  // How the chart widgets are arranged; without a way to save it the arrangement just lasts while this is on screen.
+  layout?: OverviewLayout; onLayoutChange?: (layout: OverviewLayout) => void;
 }) {
   const goals = dayGoals(entries, date, overview);
   const [editing, setEditing] = useState(false);
+  const [localLayout, setLocalLayout] = useState<OverviewLayout | undefined>(layout);
+  const arrangement = onLayoutChange ? layout : localLayout;
+  const order = resolveBlockOrder(arrangement?.order, OVERVIEW_WIDGETS);
+  const folded = arrangement?.collapsed ?? [];
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const arrange = (next: OverviewLayout) => { setLocalLayout(next); onLayoutChange?.(next); };
+  const moveTo = (from: string, to: string) => { if (from !== to) arrange({ order: moveBlock(order, order.indexOf(from), order.indexOf(to)), collapsed: folded }); };
+  const fold = (id: string) => arrange({ order, collapsed: folded.includes(id) ? folded.filter(other => other !== id) : [...folded, id] });
   const [weights, setWeights] = useState<Weights>(overview?.weights ?? evenWeights());
   const [text, setText] = useState<Record<Category, string>>(() => Object.fromEntries(categories.map(c => [c.id, overview?.goals?.[c.id] ?? ""])) as Record<Category, string>);
   const [problem, setProblem] = useState("");
@@ -44,7 +108,7 @@ export function DayOverviewPanel({ date, entries, overview, saving, error, onSav
       </button>;
     })}</div>
 
-    <p className="cc-kicker" style={{ marginTop: 22 }}>Priority weighting</p>
+    {(editing || !overview) && <p className="cc-kicker" style={{ marginTop: 22 }}>Priority weighting</p>}
     {editing ? <form className="cc-overview-form" onSubmit={e => { e.preventDefault(); void submit(); }}>
       <fieldset disabled={saving} className="cc-form">
         {categories.map(c => <div className="cc-overview-row" key={c.id}>
@@ -56,14 +120,18 @@ export function DayOverviewPanel({ date, entries, overview, saving, error, onSav
         <div className="cc-actions"><button type="submit" className="cc-button primary" disabled={saving}>{saving ? "Saving…" : "Save overview"}</button><button type="button" className="cc-button" onClick={() => setEditing(false)}>Cancel</button></div>
       </fieldset>
     </form> : <>
-      {overview ? <ul className="cc-priority-bars" aria-label="Priority weighting">{priorityBars(overview.weights).map(({ category, percent }) => {
-        const c = categories.find(item => item.id === category)!;
-        return <li key={category} aria-label={`${c.label}: ${percent}%, ${hoursLabel(percent)} of a ${WORKING_HOURS_PER_DAY}-hour day`}>
-          <span className="cc-priority-label"><c.icon aria-hidden size={14} strokeWidth={1.6} />{c.label}</span>
-          <span className="cc-priority-track" aria-hidden="true"><i style={{ width: `${percent}%`, background: colorOf(category) }} /></span>
-          <strong>{percent}%<small>{hoursLabel(percent)}</small></strong>
-        </li>;
-      })}</ul> : <p className="cc-muted">No priorities set for this date yet.</p>}
+      {overview ? <div className="cc-widgets">{order.map((id, i) => <ChartWidget key={id} id={id} title={widgetTitle[id as keyof typeof widgetTitle]} folded={folded.includes(id)} first={i === 0} last={i === order.length - 1}
+        dragging={dragId === id} over={overId === id} onFold={() => fold(id)} onMove={delta => moveTo(id, order[i + delta])} onOver={() => setOverId(id)}
+        onDragStart={() => setDragId(id)} onDragEnd={() => { setDragId(null); setOverId(null); }} onDropOn={() => { if (dragId) moveTo(dragId, id); setDragId(null); setOverId(null); }}>
+        {id === "donut" ? <DayDonut weights={overview.weights} /> : <ul className="cc-priority-bars" aria-label="Priority weighting">{priorityBars(overview.weights).map(({ category, percent }) => {
+          const c = categories.find(item => item.id === category)!;
+          return <li key={category} aria-label={`${c.label}: ${percent}%, ${hoursLabel(percent)} of a ${WORKING_HOURS_PER_DAY}-hour day`}>
+            <span className="cc-priority-label"><c.icon aria-hidden size={14} strokeWidth={1.6} />{c.label}</span>
+            <span className="cc-priority-track" aria-hidden="true"><i style={{ width: `${percent}%`, background: colorOf(category) }} /></span>
+            <strong>{percent}%<small>{hoursLabel(percent)}</small></strong>
+          </li>;
+        })}</ul>}
+      </ChartWidget>)}</div> : <p className="cc-muted">No priorities set for this date yet.</p>}
       <button type="button" className="cc-button" style={{ marginTop: 14 }} onClick={startEditing}><Pencil size={13} />{overview ? "Edit priorities and goals" : "Set priorities"}</button>
     </>}
   </section>;

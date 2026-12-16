@@ -114,3 +114,7 @@ export const dayOverviewInput = z.object({
 });
 export type DayOverviewInput = z.infer<typeof dayOverviewInput>;
 export type DayOverview = DayOverviewInput & { updatedAt: string };
+
+// How the Overview's chart widgets are arranged for the account: their order, and the ones folded down to a heading.
+export const overviewLayoutInput = z.object({ order: z.array(z.string().max(30)).max(10), collapsed: z.array(z.string().max(30)).max(10) });
+export type OverviewLayout = z.infer<typeof overviewLayoutInput>;

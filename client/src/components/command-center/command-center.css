@@ -5,6 +5,8 @@
   --cc-line: #ced8cf; --cc-accent: #376f68; --cc-soft: #dde9df; --cc-gold: #a27536;
   --cc-danger: #a14943;
 }
+.command-center, .cc-dialog { --cc-sleep: #c9cdc9; }
+.dark .command-center, .dark .cc-dialog { --cc-sleep: #3b4a4d; }
 .command-center {
   min-height: 100dvh; background: var(--cc-bg); color: var(--cc-ink);
   font-family: 'DM Sans', sans-serif; padding: 90px 28px calc(100px + env(safe-area-inset-bottom));
@@ -295,6 +297,29 @@
 .cc-export-menu .cc-kicker { padding:6px 10px 2px; font:500 9px 'IBM Plex Mono',monospace; }
 /* PDF drawing: an off-screen copy of an entry with no controls and nothing moving. */
 .command-center.cc-pdf { min-height:0; padding:0; }
-.cc-pdf .cc-jump, .cc-pdf .cc-board-bar, .cc-pdf .cc-block-tools, .cc-pdf .cc-progress, .cc-pdf .cc-allocation .cc-link, .cc-pdf #cc-attention > .cc-button, .cc-pdf .cc-overview > .cc-button { display:none !important; }
+.cc-pdf .cc-jump, .cc-pdf .cc-board-bar, .cc-pdf .cc-block-tools, .cc-pdf .cc-progress, .cc-pdf .cc-allocation .cc-link, .cc-pdf #cc-attention > .cc-button, .cc-pdf .cc-overview > .cc-button, .cc-pdf .cc-widget-tools { display:none !important; }
+/* Overview chart widgets */
+.cc-widgets { display:flex; flex-direction:column; gap:12px; }
+.cc-widget { border:1px solid var(--cc-line); border-radius:6px; background:var(--cc-panel); padding:12px 16px 14px; transition:border-color .2s, opacity .2s; }
+.cc-widget.cc-drop-target { border-color:var(--cc-accent); border-style:dashed; }
+.cc-widget.cc-dragging { opacity:.45; }
+.cc-widget-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.cc-widget-head .cc-kicker { margin:0; }
+.cc-widget-tools { display:flex; align-items:center; gap:2px; }
+.cc-widget-tools button { display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:26px; padding:0 3px; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--cc-muted); cursor:pointer; }
+.cc-widget-tools button:hover:not(:disabled) { color:var(--cc-accent); border-color:var(--cc-line); background:var(--cc-panel); }
+.cc-widget-tools button:disabled { opacity:.3; cursor:not-allowed; }
+.cc-widget-tools .cc-grip { cursor:grab; }
+.cc-widget-body { margin-top:12px; }
+.cc-day-donut { display:flex; align-items:center; gap:28px; }
+.cc-day-donut .cc-chart { position:relative; width:190px; height:190px; margin:0; flex-shrink:0; }
+.cc-day-legend { list-style:none; margin:0; padding:0; flex:1; min-width:0; }
+.cc-day-legend li { display:grid; grid-template-columns:9px minmax(0,1fr) auto 52px; align-items:center; gap:10px; padding:7px 0; font-size:12.5px; border-bottom:1px solid var(--cc-line); }
+.cc-day-legend li:last-child { border-bottom:0; }
+.cc-day-legend-name { display:flex; align-items:center; gap:6px; }
+.cc-day-legend strong { font:600 12.5px 'IBM Plex Mono',monospace; font-variant-numeric:tabular-nums; }
+.cc-day-legend small { text-align:right; font:400 11px 'IBM Plex Mono',monospace; color:var(--cc-muted); }
+.cc-day-legend li.sleep { opacity:.6; }
+@media (max-width:640px) { .cc-day-donut { flex-direction:column; align-items:stretch; } .cc-day-donut .cc-chart { align-self:center; } }
 .cc-pdf .cc-block .cc-section-heading { padding-right:0; }
 .cc-pdf *, .cc-pdf *::before, .cc-pdf *::after { animation:none !important; transition:none !important; }

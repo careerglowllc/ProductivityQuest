@@ -62,6 +62,7 @@ export interface IStorage {
       dashSizes?: { vertical: number[]; top: number[]; bottom: number[] };
       dashboardNickname?: string;
       navOrder?: string[];
+      ccOverview?: { order: string[]; collapsed: string[] };
     };
   }): Promise<User>;
   
@@ -267,6 +268,7 @@ export class DatabaseStorage implements IStorage {
         dashSizes?: { vertical: number[]; top: number[]; bottom: number[] };
         dashboardNickname?: string;
         navOrder?: string[];
+        ccOverview?: { order: string[]; collapsed: string[] };
       };
     }
   ): Promise<User> {

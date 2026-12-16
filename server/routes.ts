@@ -27,6 +27,7 @@ import { localDay } from "@shared/due-date-rollover";
 import { isRawDueDateCopy, defaultSlot, slotForCalendar, slotForNewDueDate } from "@shared/calendar-slot";
 import { isIsoDay } from "@shared/finance-schedule";
 import { navOrderInput } from "@shared/nav-order";
+import { overviewLayoutInput } from "@shared/command-center";
 import { dashSizesInput } from "@shared/dash-layout";
 import { advancePassedDateReminders, rollOverdueIfNewDay } from "./due-date-rollover";
 import { moveCalendarEvents, rolloverStore, rolloverScheduler } from "./due-date-rollover-store";
@@ -543,9 +544,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/widget-preferences', requireAuth, async (req: any, res) => {
     try {
       const userId = req.session.userId;
-      const { overviewOrder, overviewVisible, nwOrder, nwVisible, dashOrder, dashSizes, dashboardNickname, navOrder } = req.body;
+      const { overviewOrder, overviewVisible, nwOrder, nwVisible, dashOrder, dashSizes, dashboardNickname, navOrder, ccOverview } = req.body;
       if (navOrder !== undefined && !navOrderInput.safeParse(navOrder).success) {
         return res.status(400).json({ error: "Invalid menu order" });
+      }
+      if (ccOverview !== undefined && !overviewLayoutInput.safeParse(ccOverview).success) {
+        return res.status(400).json({ error: "Invalid overview layout" });
       }
       if (dashSizes !== undefined && !dashSizesInput.safeParse(dashSizes).success) {
         return res.status(400).json({ error: "Invalid dashboard sizes" });
@@ -562,6 +566,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...(dashSizes !== undefined && { dashSizes }),
         ...(dashboardNickname !== undefined && { dashboardNickname }),
         ...(navOrder !== undefined && { navOrder }),
+        ...(ccOverview !== undefined && { ccOverview }),
       };
       await storage.updateUserSettings(userId, { widgetPreferences: merged });
       res.json(merged);

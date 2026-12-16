@@ -65,6 +65,7 @@ export const users = pgTable("users", {
     dashSizes?: { vertical: number[]; top: number[]; bottom: number[] };
     dashboardNickname?: string;
     navOrder?: string[];
+    ccOverview?: { order: string[]; collapsed: string[] };
   }>().default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

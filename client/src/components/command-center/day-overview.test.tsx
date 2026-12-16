@@ -64,3 +64,28 @@ test("the Command Center opens on the latest date's Overview", () => {
   assert.ok(page.includes("const activeDate = date && dates.includes(date) ? date : dates[0];"), "dates are newest first, so the latest one");
   assert.ok(page.includes("setOverviewOpen(false); setEditor({ entry, date: forDate })") && page.includes("setSelectedId(entry.id); setEditor(null); setBinOpen(false); setOverviewOpen(false);"), "writing or showing an entry still leaves the Overview");
 });
+
+test("the Overview adds a 24-hour donut: the 16 waking hours by priority plus 8 hours of sleep in a faded grey, with a legend", () => {
+  const html = renderToStaticMarkup(<DayOverviewPanel date="2026-12-16" entries={[]} overview={overview} onSave={async () => {}} onOpen={() => {}} />);
+  assert.ok(html.includes('data-widget="bars"') && html.includes('data-widget="donut"'), "both charts are widgets");
+  assert.ok(html.indexOf('data-widget="bars"') < html.indexOf('data-widget="donut"'), "bars first by default");
+  assert.ok(html.includes("24-hour day. Financial strategy: 6h 24m, 26.7% of the day;") && html.includes("Sleep: 8h, 33.3% of the day"));
+  const legend = html.slice(html.indexOf('aria-label="24-hour day legend"'));
+  assert.ok(legend.includes("Sleep") && legend.includes("<strong>8h</strong><small>33.3%</small>") && legend.includes('<li class="sleep">'));
+  const css = read("./command-center.css");
+  assert.ok(css.includes("--cc-sleep: #c9cdc9") && css.includes(".cc-day-legend li.sleep { opacity:.6; }"), "sleep is a dull grey that does not catch the eye");
+});
+
+test("each chart folds, moves by arrows or drag, and the arrangement saves to the account, not to a date", () => {
+  const folded = renderToStaticMarkup(<DayOverviewPanel date="2026-12-16" entries={[]} overview={overview} onSave={async () => {}} onOpen={() => {}} layout={{ order: ["donut", "bars"], collapsed: ["bars"] }} onLayoutChange={() => {}} />);
+  assert.ok(folded.indexOf('data-widget="donut"') < folded.indexOf('data-widget="bars"'), "the saved order is applied");
+  assert.match(folded, /data-widget="bars"/);
+  assert.ok(folded.includes('aria-label="Expand Priority weighting"') && folded.includes('aria-label="Collapse 24-hour day"') && !folded.includes("cc-priority-bars"), "a folded chart keeps only its heading");
+  assert.ok(folded.includes('aria-label="Move 24-hour day up"') && folded.includes("disabled=\"\"") && folded.includes('aria-label="Drag to move Priority weighting"'));
+  const hook = read("./use-overview-layout.ts");
+  assert.ok(hook.includes('apiRequest("POST", "/api/widget-preferences", { ccOverview: layout }, { keepalive: true })'));
+  const routes = readFileSync(new URL("../../../../server/routes.ts", import.meta.url), "utf8");
+  assert.ok(routes.includes("!overviewLayoutInput.safeParse(ccOverview).success") && routes.includes("...(ccOverview !== undefined && { ccOverview })"));
+  const page = read("../../pages/command-center.tsx");
+  assert.ok(page.includes("layout={overviewLayout.layout} onLayoutChange={overviewLayout.save}"));
+});
