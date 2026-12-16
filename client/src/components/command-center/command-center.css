@@ -35,6 +35,15 @@
 .cc-category.active { background:var(--cc-soft); box-shadow:inset 0 -3px var(--cc-accent); }
 .cc-category span { display:block; }
 .cc-category small { color:var(--cc-muted); display:block; font-size:10px; margin-top:5px; font-family:'IBM Plex Mono',monospace; }
+.cc-day-tabs { margin-bottom:20px; }
+.cc-day-tabs .cc-category { padding:14px 16px; gap:10px; font-size:12.5px; }
+.cc-category.empty:not(.active) { opacity:.55; }
+.cc-category-count { margin-left:auto; min-width:20px; padding:1px 6px; border-radius:10px; background:var(--cc-accent); color:var(--cc-bg); font:600 10px 'IBM Plex Mono',monospace; text-align:center; }
+.cc-day-marks { display:flex; gap:6px; margin-top:8px; color:var(--cc-accent); }
+.cc-day-switch { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.cc-day-switch button { padding:6px 12px; border:1px solid var(--cc-line); border-radius:16px; background:var(--cc-panel); font-size:12px; color:var(--cc-ink); cursor:pointer; }
+.cc-day-switch button.active { border-color:var(--cc-accent); background:var(--cc-soft); font-weight:600; }
+@media (max-width:1000px) { .cc-day-tabs { grid-template-columns:1fr 1fr; } .cc-day-tabs .cc-category { border-bottom:1px solid var(--cc-line); } .cc-day-tabs .cc-category:nth-child(2) { border-right:0; } }
 .cc-workspace { display:grid; grid-template-columns:235px minmax(0,1fr); gap:24px; align-items:start; }
 .cc-log { position:sticky; top:90px; }
 .cc-log-heading { display:flex; align-items:center; justify-content:space-between; margin:6px 0 16px; }

@@ -242,10 +242,16 @@ test("the widget order is remembered on the entry in the account: saved on close
   assert.ok(page.includes("{ ...previous, layout: current.layout, collapsed: current.collapsed }"), "undoing an edit does not roll the order back");
 });
 
-test("the strategy log cells show just the date; the title stays as a hover tooltip", () => {
+test("the log lists each date once, as just the date, and a date holds the four categories as tabs", () => {
   const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
-  const cell = page.slice(page.indexOf("<button key={entry.id}"), page.indexOf("</button>", page.indexOf("<button key={entry.id}")));
-  assert.ok(cell.includes("formatDate(entry.date)") && cell.includes("title={entry.title}") && !cell.includes("<strong>"));
+  const cell = page.slice(page.indexOf("<button key={d}"), page.indexOf("</button>", page.indexOf("<button key={d}")));
+  assert.ok(cell.includes("formatDate(d)") && cell.includes("onClick={() => pickDate(d)}") && !cell.includes("<strong>") && !cell.includes("entry.title"));
+  assert.ok(page.includes("const dates = entryDates(all);") && page.includes("{dates.map(d =>"), "one cell per date, not per entry");
+  assert.ok(page.includes('className="cc-categories cc-day-tabs"') && page.includes("onClick={() => pickCategory(c.id)}"), "the categories are tabs inside the chosen date");
+  assert.ok(page.includes("const inDay = dayEntries(all, activeDate, category);") && page.includes("<EntryBoard entry={selected}"), "the tab shows that date's entry");
+  assert.ok(page.includes("openEditor(undefined, activeDate)") && page.includes("There is no {categoryLabel.toLowerCase()} entry for this date"), "an empty category offers to add one on that date");
+  const form = readFileSync(new URL("./entry-form.tsx", import.meta.url), "utf8");
+  assert.ok(form.includes("date: date ?? localDate()"), "a new entry can start on the date being viewed");
 });
 
 test("the page shows the board for the entry on screen and saves its order on its own route, not with the entry text", () => {

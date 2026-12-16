@@ -7,11 +7,11 @@ function localDate() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export function EntryForm({ entry, category, onSave, onCancel, pending, error }: {
-  entry?: CommandEntry; category: CommandEntryInput["category"]; onSave: (input: CommandEntryInput) => void;
+export function EntryForm({ entry, category, date, onSave, onCancel, pending, error }: {
+  entry?: CommandEntry; category: CommandEntryInput["category"]; date?: string; onSave: (input: CommandEntryInput) => void;
   onCancel: () => void; pending: boolean; error?: string;
 }) {
-  const [form, setForm] = useState<CommandEntryInput>(() => entry ? { category: entry.category, title: entry.title, date: entry.date, notes: entry.notes, allocation: entry.allocation.map(a => ({ ...a })) } : { category, title: "", date: localDate(), notes: "", allocation: [] });
+  const [form, setForm] = useState<CommandEntryInput>(() => entry ? { category: entry.category, title: entry.title, date: entry.date, notes: entry.notes, allocation: entry.allocation.map(a => ({ ...a })) } : { category, title: "", date: date ?? localDate(), notes: "", allocation: [] });
   const [validation, setValidation] = useState("");
   const total = form.allocation.reduce((sum, a) => sum + a.value, 0);
   return <section className="cc-panel"><div className="cc-section-heading"><h3>{entry ? "Revise strategy entry" : "New strategy entry"}</h3><span className="cc-section-number">PRIVATE</span></div>
