@@ -45,6 +45,13 @@ test("empty lists count as left out too, and one of the capital pair can stand a
   assert.ok(html.includes(">Capital</button>"), "the jump link still points at the loop");
 });
 
+test("an entry with no ventures, like a mental-health one, has no empty venture map or jump link", () => {
+  const html = render({ ...trimmed, businesses: [] });
+  assert.ok(!html.includes("Venture command map") && !html.includes(">Ventures</button>") && !html.includes('data-block="ventures"'));
+  assert.ok(html.includes("Operating principles") && html.includes("Conversion pathway"));
+  assert.deepEqual(numbers(html).filter((n) => /^\d+$/.test(n)), ["01", "02", "03"], "numbered with no gap");
+});
+
 test("an imported briefing may leave those sections out", () => {
   const body = { format: "command-center/v1", ownerEmail: "owner@example.test", entry: { ...entry(trimmed as CommandBriefing), updatedAt: undefined } };
   assert.equal(commandImportSchema.safeParse(body).success, true);
