@@ -242,6 +242,12 @@ test("the widget order is remembered on the entry in the account: saved on close
   assert.ok(page.includes("{ ...previous, layout: current.layout, collapsed: current.collapsed }"), "undoing an edit does not roll the order back");
 });
 
+test("the strategy log cells show just the date; the title stays as a hover tooltip", () => {
+  const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
+  const cell = page.slice(page.indexOf("<button key={entry.id}"), page.indexOf("</button>", page.indexOf("<button key={entry.id}")));
+  assert.ok(cell.includes("formatDate(entry.date)") && cell.includes("title={entry.title}") && !cell.includes("<strong>"));
+});
+
 test("the page shows the board for the entry on screen and saves its order on its own route, not with the entry text", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const page = read("../../pages/command-center.tsx");

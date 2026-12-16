@@ -41,7 +41,7 @@
 .cc-entry-link { padding:16px; text-align:left; width:100%; border:1px solid var(--cc-line); border-radius:5px; margin-bottom:9px; background:var(--cc-panel); cursor:pointer; }
 .cc-entry-link.active { border-color:var(--cc-accent); background:var(--cc-soft); }
 .cc-entry-link strong { display:block; font-size:13px; margin-top:7px; line-height:1.5; }
-.cc-entry-link time { font:10px 'IBM Plex Mono',monospace; color:var(--cc-muted); }
+.cc-entry-link time { display:block; font:600 13px 'IBM Plex Mono',monospace; color:var(--cc-ink); }
 .cc-panel { border:1px solid var(--cc-line); background:var(--cc-panel); border-radius:7px; padding:23px; margin-bottom:18px; }
 .cc-section-heading { display:flex; align-items:center; gap:10px; margin-bottom:18px; }
 .cc-section-heading h3 { font:600 25px 'Barlow Condensed',sans-serif; margin:0; }
