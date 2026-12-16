@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { Activity, ArrowRight, CheckCheck, Compass, GitBranch, Layers3, Lightbulb, Repeat2, ScrollText, ShieldCheck, Users, Workflow } from "lucide-react";
+import { Activity, ArrowRight, CheckCheck, Compass, GitBranch, Layers3, Lightbulb, Pencil, Repeat2, ScrollText, ShieldCheck, Users, Workflow } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
-import type { CommandBriefing, CommandEntry } from "@shared/command-center";
+import type { CommandEntry } from "@shared/command-center";
 import {
   CapitalLadder, ConceptGrid, CountUp, DiagnosticFlow, FunnelGraphic, LoopDiagram, PortfolioBoard,
-  PrincipleCards, Reveal, SuccessChecks, scrollToId, slug,
+  PrincipleCards, Reveal, SuccessChecks, slug,
 } from "./briefing-visuals";
 
 export const allocationColors = ["#61A9BD", "#CED14E", "#44986D", "#DD83C9", "#1F74AD"];
@@ -42,7 +42,7 @@ export function AttentionAllocation({ entry, onEdit }: { entry: CommandEntry; on
   </Section>;
 }
 
-function ReadingProgress() {
+export function ReadingProgress() {
   const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.4 });
@@ -50,35 +50,33 @@ function ReadingProgress() {
   return <motion.div className="cc-progress" style={{ scaleX }} aria-hidden="true" />;
 }
 
-const jumpLinks = [
-  ["cc-attention", "Attention"], ["cc-principles", "Principles"], ["cc-ventures", "Ventures"], ["cc-creative", "Creative"],
-  ["cc-funnel", "Funnel"], ["cc-delegation", "Delegation"], ["cc-capital", "Capital"], ["cc-success", "Success"],
-] as const;
+// One movable piece of an entry. The board decides where each goes, numbers the numbered ones in the order shown,
+// and pairs neighbouring half-width ones into a row.
+export type Block = {
+  id: string;
+  label: string;
+  jump?: { anchor: string; label: string };
+  half?: boolean;
+  numbered?: boolean;
+  render: (number?: string) => ReactNode;
+};
 
-export function StrategyBriefing({ briefing: b, entry, onEdit }: { briefing: CommandBriefing; entry: CommandEntry; onEdit: () => void }) {
-  const reduced = useReducedMotion();
-  const gate = b.businesses.length ? b.principles.find(p => /nothing new/i.test(p)) : undefined;
-  const { creativeSprint, delegation, capitalLadder, compoundCycle, success } = b;
-  const hasCapital = !!capitalLadder?.length, hasLoop = !!compoundCycle?.length, hasSuccess = !!success?.length;
-  // Sections are numbered in the order they appear, so an entry that leaves some out has no gaps.
-  let sectionCount = 0;
-  const next = () => String(++sectionCount).padStart(2, "0");
-  const visibleJumps = jumpLinks.filter(([id]) => id === "cc-creative" ? !!creativeSprint : id === "cc-delegation" ? !!delegation : id === "cc-capital" ? hasCapital || hasLoop : id === "cc-success" ? hasSuccess : true);
-  const logs = b.logs ?? [];
-  const logId = (title: string) => `cc-log-${slug(title)}`;
-  // Each log gets a jump link right after the ventures it follows.
-  const baseJumps: (readonly [string, string])[] = [...visibleJumps];
-  baseJumps.splice(baseJumps.findIndex(([id]) => id === "cc-ventures") + 1, 0, ...logs.map(log => [logId(log.title), log.label ?? log.title] as const));
-  return <>
-    <ReadingProgress />
-    <Reveal><div className="cc-north"><p className="cc-kicker">Mission directive / north star</p><h3>{b.northStar}</h3><p className="cc-muted">{b.objective}</p></div></Reveal>
-    <nav className="cc-jump" aria-label="Jump to a section">{baseJumps.map(([id, label]) => <button type="button" key={id} onClick={() => scrollToId(id, reduced)}>{label}</button>)}</nav>
-    {b.metrics.length > 0 && <><p className="cc-kicker" style={{ marginBottom: 12 }}>Planning targets · not measured results</p><div className="cc-metrics">{b.metrics.map((m, i) => <Reveal className="cc-metric" key={i} delay={i * 0.08}><span className="cc-kicker">{m.label}</span><strong><CountUp text={m.value} /></strong><p>{m.context}</p></Reveal>)}</div></>}
-    <div className="cc-two"><AttentionAllocation entry={entry} onEdit={onEdit} /><Section title="Operating principles" number={next()} icon={<ShieldCheck />} id="cc-principles"><PrincipleCards items={b.principles} /></Section></div>
-    <Section title="Venture command map" number={next()} icon={<GitBranch />} id="cc-ventures">
+// Every section of an entry, in the order it shows by default. Sections the entry leaves out are not here.
+export function entryBlocks(entry: CommandEntry, onEdit: () => void, reduced: boolean | null): Block[] {
+  const b = entry.briefing;
+  const blocks: Block[] = [];
+  if (b) {
+    const gate = b.businesses.length ? b.principles.find(p => /nothing new/i.test(p)) : undefined;
+    const { creativeSprint, delegation, capitalLadder, compoundCycle, success } = b;
+    const hasCapital = !!capitalLadder?.length, hasLoop = !!compoundCycle?.length, hasSuccess = !!success?.length;
+    if (b.northStar || b.objective) blocks.push({ id: "north", label: "Mission directive", render: () => <Reveal><div className="cc-north"><p className="cc-kicker">Mission directive / north star</p>{b.northStar && <h3>{b.northStar}</h3>}{b.objective && <p className="cc-muted">{b.objective}</p>}</div></Reveal> });
+    if (b.metrics.length > 0) blocks.push({ id: "metrics", label: "Planning targets", render: () => <><p className="cc-kicker" style={{ marginBottom: 12 }}>Planning targets · not measured results</p><div className="cc-metrics">{b.metrics.map((m, i) => <Reveal className="cc-metric" key={i} delay={i * 0.08}><span className="cc-kicker">{m.label}</span><strong><CountUp text={m.value} /></strong><p>{m.context}</p></Reveal>)}</div></> });
+    blocks.push({ id: "attention", label: "Attention allocation", half: true, jump: { anchor: "cc-attention", label: "Attention" }, render: () => <AttentionAllocation entry={entry} onEdit={onEdit} /> });
+    blocks.push({ id: "principles", label: "Operating principles", half: true, numbered: true, jump: { anchor: "cc-principles", label: "Principles" }, render: n => <Section title="Operating principles" number={n} icon={<ShieldCheck />} id="cc-principles"><PrincipleCards items={b.principles} /></Section> });
+    blocks.push({ id: "ventures", label: "Venture command map", numbered: true, jump: { anchor: "cc-ventures", label: "Ventures" }, render: n => <Section title="Venture command map" number={n} icon={<GitBranch />} id="cc-ventures">
       <p className="cc-muted" style={{ marginBottom: 18 }}>Ventures grouped by the job each one does. Select one to jump to its detail.</p>
       <PortfolioBoard businesses={b.businesses} gate={gate} />
-      <div className="cc-map-root"><span className="cc-kicker">Strategic objective</span><p>{b.objective}</p></div>
+      {b.objective && <div className="cc-map-root"><span className="cc-kicker">Strategic objective</span><p>{b.objective}</p></div>}
       <div className="cc-map-branches">{b.businesses.map((business, i) => <motion.article className="cc-business" id={`cc-venture-${slug(business.name)}`} key={i}
         initial={reduced ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
         <div className="cc-business-title"><div><p className="cc-kicker">{business.role}</p><h4>{business.name}</h4></div><span className="cc-status">{business.status}</span></div>
@@ -87,25 +85,38 @@ export function StrategyBriefing({ briefing: b, entry, onEdit }: { briefing: Com
         <div className="cc-decision"><b>Decision gate</b>{business.decision}</div>
         <details><summary>Open action sequence · {business.actions.length} steps</summary><Flow items={business.actions} /></details>
       </motion.article>)}</div>
-    </Section>
-    {logs.map((log, i) => <Section key={i} title={log.title} number={next()} icon={<ScrollText />} id={logId(log.title)}>
-      {log.kicker && <p className="cc-kicker">{log.kicker}</p>}
-      <p className="cc-muted" style={{ margin: "6px 0 18px" }}>{log.summary}</p>
-      {log.groups.map((group, g) => <article className="cc-business" key={g}>
-        <div className="cc-business-title"><div>{group.kicker && <p className="cc-kicker">{group.kicker}</p>}<h4>{group.heading}</h4></div></div>
-        <List items={group.items} />
-      </article>)}
-    </Section>)}
-    {creativeSprint && <Section title="Creative sprint" number={next()} icon={<Lightbulb />} id="cc-creative">
+    </Section> });
+    const seen = new Map<string, number>();
+    (b.logs ?? []).forEach(log => {
+      const base = `cc-log-${slug(log.title)}`;
+      const count = (seen.get(base) ?? 0) + 1;
+      seen.set(base, count);
+      const anchor = count > 1 ? `${base}-${count}` : base;
+      blocks.push({ id: anchor, label: log.title, numbered: true, jump: { anchor, label: log.label ?? log.title }, render: n => <Section title={log.title} number={n} icon={<ScrollText />} id={anchor}>
+        {log.kicker && <p className="cc-kicker">{log.kicker}</p>}
+        <p className="cc-muted" style={{ margin: "6px 0 18px" }}>{log.summary}</p>
+        {log.groups.map((group, g) => <article className="cc-business" key={g}>
+          <div className="cc-business-title"><div>{group.kicker && <p className="cc-kicker">{group.kicker}</p>}<h4>{group.heading}</h4></div></div>
+          <List items={group.items} />
+        </article>)}
+      </Section> });
+    });
+    if (creativeSprint) blocks.push({ id: "creative", label: "Creative sprint", numbered: true, jump: { anchor: "cc-creative", label: "Creative" }, render: n => <Section title="Creative sprint" number={n} icon={<Lightbulb />} id="cc-creative">
       <div className="cc-decision" style={{ marginTop: 0, marginBottom: 18 }}><b>Planning budget · not spend to date</b>{creativeSprint.budget}</div>
       <p className="cc-kicker" style={{ marginBottom: 8 }}>Deliverables</p><List items={creativeSprint.deliverables} />
       <p className="cc-kicker" style={{ margin: "22px 0 10px" }}>Concepts to explore</p>
       <ConceptGrid concepts={creativeSprint.concepts} avoid={creativeSprint.avoid} />
-    </Section>}
-    <div className="cc-two"><Section title="Conversion pathway" number={next()} icon={<Workflow />} id="cc-funnel"><p className="cc-muted" style={{ marginBottom: 18 }}>Decision sequence—not historical conversion measurements.</p><FunnelGraphic stages={b.funnel} /></Section>
-      <Section title="Signal → response" number={next()} icon={<Activity />}><DiagnosticFlow items={b.diagnostics} /></Section></div>
-    {delegation && <Section title="Founder’s responsibility matrix" number={next()} icon={<Users />} id="cc-delegation"><div className="cc-two"><div><p className="cc-kicker">Own / highest leverage</p><List items={delegation.own} /></div><div><p className="cc-kicker">Delegate / release bandwidth</p><List items={delegation.delegate} /></div></div><div className="cc-two" style={{ marginTop: 22 }}><div><p className="cc-kicker">Learn / build judgment</p><List items={delegation.learn} /></div><div><p className="cc-kicker">Screening / decision criteria</p><List items={delegation.screening} /></div></div></Section>}
-    {(hasCapital || hasLoop) && <div className="cc-two" id="cc-capital">{hasCapital && <Section title="Capital ladder" number={next()} icon={<Layers3 />}><CapitalLadder steps={capitalLadder!} /></Section>}{hasLoop && <Section title="Compounding loop" number={next()} icon={<Repeat2 />}><LoopDiagram steps={compoundCycle!} /><Flow items={compoundCycle!} /><div className="cc-decision"><b>Loop, not a one-off</b>Return to the first step with the lessons from the last.</div></Section>}</div>}
-    {hasSuccess && <Section title="Definition of success" number={next()} icon={<CheckCheck />} id="cc-success"><SuccessChecks items={success!} /></Section>}
-  </>;
+    </Section> });
+    blocks.push({ id: "funnel", label: "Conversion pathway", half: true, numbered: true, jump: { anchor: "cc-funnel", label: "Funnel" }, render: n => <Section title="Conversion pathway" number={n} icon={<Workflow />} id="cc-funnel"><p className="cc-muted" style={{ marginBottom: 18 }}>Decision sequence—not historical conversion measurements.</p><FunnelGraphic stages={b.funnel} /></Section> });
+    blocks.push({ id: "diagnostics", label: "Signal → response", half: true, numbered: true, render: n => <Section title="Signal → response" number={n} icon={<Activity />}><DiagnosticFlow items={b.diagnostics} /></Section> });
+    if (delegation) blocks.push({ id: "delegation", label: "Founder’s responsibility matrix", numbered: true, jump: { anchor: "cc-delegation", label: "Delegation" }, render: n => <Section title="Founder’s responsibility matrix" number={n} icon={<Users />} id="cc-delegation"><div className="cc-two"><div><p className="cc-kicker">Own / highest leverage</p><List items={delegation.own} /></div><div><p className="cc-kicker">Delegate / release bandwidth</p><List items={delegation.delegate} /></div></div><div className="cc-two" style={{ marginTop: 22 }}><div><p className="cc-kicker">Learn / build judgment</p><List items={delegation.learn} /></div><div><p className="cc-kicker">Screening / decision criteria</p><List items={delegation.screening} /></div></div></Section> });
+    // One "Capital" jump link serves the pair, so it points at whichever of the two is there first.
+    if (hasCapital) blocks.push({ id: "capital", label: "Capital ladder", half: true, numbered: true, jump: { anchor: "cc-capital", label: "Capital" }, render: n => <Section title="Capital ladder" number={n} icon={<Layers3 />} id="cc-capital"><CapitalLadder steps={capitalLadder!} /></Section> });
+    if (hasLoop) blocks.push({ id: "loop", label: "Compounding loop", half: true, numbered: true, jump: hasCapital ? undefined : { anchor: "cc-capital", label: "Capital" }, render: n => <Section title="Compounding loop" number={n} icon={<Repeat2 />} id={hasCapital ? undefined : "cc-capital"}><LoopDiagram steps={compoundCycle!} /><Flow items={compoundCycle!} /><div className="cc-decision"><b>Loop, not a one-off</b>Return to the first step with the lessons from the last.</div></Section> });
+    if (hasSuccess) blocks.push({ id: "success", label: "Definition of success", numbered: true, jump: { anchor: "cc-success", label: "Success" }, render: n => <Section title="Definition of success" number={n} icon={<CheckCheck />} id="cc-success"><SuccessChecks items={success!} /></Section> });
+  } else {
+    blocks.push({ id: "attention", label: "Attention allocation", render: () => <AttentionAllocation entry={entry} onEdit={onEdit} /> });
+  }
+  blocks.push({ id: "notes", label: "Private field notes", render: () => <Section title="Private field notes" icon={<Pencil />}><p className="cc-notes">{entry.notes || "No notes added to this entry."}</p></Section> });
+  return blocks;
 }

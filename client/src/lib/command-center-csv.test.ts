@@ -63,6 +63,12 @@ test("an entry with no briefing, allocation or notes still appears, and sections
   for (const section of ["Creative sprint", "Founder’s responsibility matrix", "Capital ladder", "Compounding loop", "Definition of success"]) assert.ok(!trimmed.some(r => r[3] === section), section);
 });
 
+test("a briefing without a north star or objective adds no rows for them", () => {
+  const rows = commandEntryRows(entry({ briefing: { ...briefing, northStar: undefined, objective: undefined } }));
+  assert.ok(!rows.some(r => r[3] === "North star" || r[3] === "Objective"));
+  assert.ok(rows.some(r => r[3] === "Operating principles"), "everything else is still there");
+});
+
 test("all entries come out by category in page order, then newest first", () => {
   const rows = parseCsv(commandEntriesToCSV([
     entry({ id: "r", category: "relationships", date: "2026-12-20", briefing: undefined }),

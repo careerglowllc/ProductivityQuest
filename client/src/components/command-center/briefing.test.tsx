@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { commandImportSchema, type CommandBriefing, type CommandEntry } from "@shared/command-center";
-import { StrategyBriefing } from "./briefing";
+import { EntryBoard } from "./entry-board";
 
 const full: CommandBriefing = {
   northStar: "Focus", objective: "Decide well", principles: ["Nothing new enters Resolve until something exits."], metrics: [],
@@ -13,10 +14,10 @@ const full: CommandBriefing = {
   capitalLadder: ["One", "Two"], compoundCycle: ["A", "B", "C"], success: ["Done"],
 };
 const { creativeSprint: _s, delegation: _d, capitalLadder: _l, compoundCycle: _c, success: _o, ...trimmed } = full;
-const entry = (briefing: CommandBriefing): CommandEntry => ({
-  id: "finance-2026-12-16", category: "finance", title: "Strategy", date: "2026-12-16", notes: "", allocation: [], updatedAt: "2026-12-16T00:00:00.000Z", briefing,
+const entry = (briefing: CommandBriefing, extra: Partial<CommandEntry> = {}): CommandEntry => ({
+  id: "finance-2026-12-16", category: "finance", title: "Strategy", date: "2026-12-16", notes: "", allocation: [], updatedAt: "2026-12-16T00:00:00.000Z", briefing, ...extra,
 });
-const render = (briefing: CommandBriefing) => renderToStaticMarkup(<StrategyBriefing briefing={briefing} entry={entry(briefing)} onEdit={() => {}} />);
+const render = (briefing: CommandBriefing, extra: Partial<CommandEntry> = {}) => renderToStaticMarkup(<EntryBoard entry={entry(briefing, extra)} onEdit={() => {}} />);
 const numbers = (html: string) => Array.from(html.matchAll(/class="cc-section-number">([^<]+)</g), (m) => m[1]);
 
 test("a full briefing shows every section, numbered 01 to 09 in order", () => {
@@ -76,4 +77,74 @@ test("without logs nothing extra shows, and a log's shape is checked on import",
   const body = (logs: unknown) => ({ format: "command-center/v1", ownerEmail: "owner@example.test", entry: { ...entry(trimmed as CommandBriefing), updatedAt: undefined, briefing: { ...trimmed, logs } } });
   assert.equal(commandImportSchema.safeParse(body([log])).success, true);
   assert.equal(commandImportSchema.safeParse(body([{ ...log, groups: [{ heading: "No items" }] }])).success, false);
+});
+
+const blockIds = (html: string) => Array.from(html.matchAll(/data-block="([^"]+)"/g), (m) => m[1]);
+const titles = (html: string) => Array.from(html.matchAll(/<h3>([^<]+)<\/h3>/g), (m) => m[1]);
+const noMission = { ...trimmed, northStar: undefined, objective: undefined } as CommandBriefing;
+
+test("every section is a block with a drag grip, in the default order, ending with the private notes", () => {
+  const html = render(full, { notes: "My notes" });
+  assert.deepEqual(blockIds(html), ["north", "attention", "principles", "ventures", "creative", "funnel", "diagnostics", "delegation", "capital", "loop", "success", "notes"]);
+  assert.equal(blockIds(html).at(-1), "notes", "the notes are a block too, and last by default");
+  assert.equal((html.match(/class="cc-grip"/g) ?? []).length, blockIds(html).length, "a grip on every block");
+  assert.ok(html.includes('aria-label="Drag to move Operating principles"') && html.includes('data-testid="cc-rearrange"'));
+  assert.ok(!html.includes("Move Operating principles up"), "the arrows only show while rearranging");
+  assert.ok(!html.includes("cc-reset-order"), "nothing to reset in the default order");
+});
+
+test("a saved order puts the sections where they were left, and the numbering follows what is shown", () => {
+  const html = render(noMission, { layout: ["diagnostics", "notes", "ventures", "funnel", "principles", "attention"] });
+  assert.deepEqual(blockIds(html), ["diagnostics", "notes", "ventures", "funnel", "principles", "attention"]);
+  assert.deepEqual(titles(html), ["Signal → response", "Private field notes", "Venture command map", "Conversion pathway", "Operating principles", "Attention allocation"]);
+  const numbered = Array.from(html.matchAll(/<h3>([^<]+)<\/h3><span class="cc-section-number">(\d+)<\/span>/g), (m) => [m[1], m[2]]);
+  assert.deepEqual(numbered, [["Signal → response", "01"], ["Venture command map", "02"], ["Conversion pathway", "03"], ["Operating principles", "04"]]);
+  assert.ok(html.includes("cc-reset-order"), "a changed order can be reset");
+});
+
+test("sections the saved order does not know about are not lost, and ones it names that are gone are ignored", () => {
+  const html = render(noMission, { layout: ["success", "funnel", "principles", "gone"] });
+  assert.deepEqual(blockIds(html), ["attention", "funnel", "diagnostics", "notes", "principles", "ventures"], "each new one lands after the section that precedes it by default");
+});
+
+test("two half-width sections sit side by side; one left alone takes the full width", () => {
+  const paired = render(noMission);
+  assert.equal((paired.match(/cc-block-half/g) ?? []).length, 4, "attention + principles, funnel + diagnostics");
+  const alone = render(noMission, { layout: ["attention", "ventures", "principles", "notes", "funnel", "diagnostics"] });
+  assert.match(alone, /data-block="attention" class="cc-block cc-block-full/);
+  assert.match(alone, /data-block="principles" class="cc-block cc-block-full/);
+  assert.match(alone, /data-block="funnel" class="cc-block cc-block-half/);
+  assert.match(alone, /data-block="diagnostics" class="cc-block cc-block-half/);
+});
+
+test("an entry without a briefing is a board too: its attention plan and its notes", () => {
+  const html = renderToStaticMarkup(<EntryBoard entry={{ ...entry(full), briefing: undefined, notes: "Plain notes" }} onEdit={() => {}} />);
+  assert.deepEqual(blockIds(html), ["attention", "notes"]);
+  assert.ok(html.includes("Plain notes") && !html.includes('aria-label="Jump to a section"'));
+});
+
+test("the mission block shows only while the briefing has a north star or objective, and the venture map's objective follows", () => {
+  const shown = render(full);
+  assert.ok(shown.includes("Mission directive / north star") && shown.includes("Strategic objective") && blockIds(shown).includes("north"));
+  const gone = render({ ...full, northStar: undefined, objective: undefined });
+  assert.ok(!gone.includes("Mission directive") && !gone.includes("Strategic objective") && !blockIds(gone).includes("north"));
+  const onlyStar = render({ ...full, objective: undefined });
+  assert.ok(onlyStar.includes("Mission directive / north star") && onlyStar.includes("<h3>Focus</h3>"));
+  assert.equal(commandImportSchema.safeParse({ format: "command-center/v1", ownerEmail: "owner@example.test", entry: { ...entry({ ...full, northStar: undefined, objective: undefined }), updatedAt: undefined } }).success, true);
+});
+
+test("two logs with the same title get their own ids", () => {
+  const html = render({ ...trimmed, logs: [log, { ...log }] } as CommandBriefing);
+  assert.ok(blockIds(html).includes("cc-log-example-track") && blockIds(html).includes("cc-log-example-track-2"));
+});
+
+test("the page shows the board for the entry on screen and saves its order on its own route, not with the entry text", () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const page = read("../../pages/command-center.tsx");
+  assert.ok(page.includes("<EntryBoard entry={selected} onEdit={() => openEditor(selected)} onLayoutChange={(id, order) => layout.mutate({ id, layout: order })} />"));
+  assert.ok(page.indexOf("<motion.article key={selected.id}") < page.indexOf("<EntryBoard"), "the board is keyed by the entry, so each entry starts from its own saved order");
+  const hook = read("./use-command-entries.ts");
+  assert.ok(hook.includes("`/api/command-center/${encodeURIComponent(id)}/layout`") && hook.includes("{ layout }"));
+  const board = read("./entry-board.tsx");
+  assert.ok(board.includes("draggable") && board.includes("onDragStart") && board.includes("onDrop") && board.includes("aria-label={`Move ${block.label} up`}"), "drag on desktop, arrows for touch");
 });

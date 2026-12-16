@@ -1,6 +1,6 @@
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
-import { commandEntryInput, commandImportSchema, type CommandEntry } from "../shared/command-center";
+import { commandEntryInput, commandImportSchema, commandLayoutInput, type CommandEntry } from "../shared/command-center";
 
 export interface CommandStore {
   email(userId: string): Promise<string | undefined>;
@@ -51,6 +51,21 @@ export function registerCommandCenter(app: Express, auth: RequestHandler, store:
       res.status(201).json(entry);
     } catch {
       res.status(500).json({ message: "Could not save your entry. Your draft has not been saved." });
+    }
+  });
+  app.patch("/api/command-center/:id/layout", auth, async (req, res) => {
+    const parsed = commandLayoutInput.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Invalid section order." });
+    try {
+      const userId = req.session.userId!;
+      const existing = await store.get(userId, req.params.id);
+      if (!existing) return res.status(404).json({ message: "Entry not found." });
+      // Only the order changes: the text, the dates and updatedAt (which sorts the log) stay as they were.
+      const entry = { ...existing, layout: parsed.data.layout };
+      if (!await store.update(userId, entry)) return res.status(404).json({ message: "Entry not found." });
+      res.json(entry);
+    } catch {
+      res.status(500).json({ message: "Could not save the section order. Please retry." });
     }
   });
   app.patch("/api/command-center/:id", auth, async (req, res) => {

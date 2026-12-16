@@ -11,8 +11,8 @@ export function commandEntryRows(entry: CommandEntry): string[][] {
   add("Entry", "Last updated", entry.updatedAt);
   const b = entry.briefing;
   if (b) {
-    add("North star", "", b.northStar);
-    add("Objective", "", b.objective);
+    if (b.northStar) add("North star", "", b.northStar);
+    if (b.objective) add("Objective", "", b.objective);
     b.metrics.forEach(m => add("Planning targets", m.label, [m.value, m.context].filter(Boolean).join(" · ")));
   }
   entry.allocation.forEach(a => add("Attention allocation", a.name, `${a.value}%`));

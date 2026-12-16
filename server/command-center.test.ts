@@ -79,6 +79,19 @@ test("Command Center: private import, persistent edits, validation, CRUD and del
     assert.equal(reloaded.title, edited.title);
     assert.deepEqual(reloaded.briefing, importedEntry.briefing);
     assert.equal(reloaded.notes, edited.notes);
+    // The section order saves on its own route, leaves everything else alone, and survives text edits.
+    assert.equal((await call("", "PATCH", `/${seed.id}/layout`, { layout: [] })).status, 401);
+    assert.equal((await call("other", "PATCH", `/${seed.id}/layout`, { layout: ["notes"] })).status, 404);
+    assert.equal((await call("owner", "PATCH", `/${seed.id}/layout`, { layout: "notes" })).status, 400);
+    assert.equal((await call("owner", "PATCH", `/${seed.id}/layout`, { layout: ["notes", "ventures"] })).status, 200);
+    const afterLayout = (await (await call("owner")).json())[0];
+    assert.deepEqual(afterLayout.layout, ["notes", "ventures"]);
+    assert.equal(afterLayout.updatedAt, reloaded.updatedAt, "moving a section does not reorder the log");
+    assert.equal(afterLayout.title, edited.title);
+    assert.equal((await call("owner", "PATCH", `/${seed.id}`, { ...edited, title: "Renamed", layout: ["x"] })).status, 200);
+    const afterEdit = (await (await call("owner")).json())[0];
+    assert.deepEqual(afterEdit.layout, ["notes", "ventures"], "editing the text keeps the order and cannot set it");
+    assert.equal(afterEdit.title, "Renamed");
     await Promise.all([call("owner"), call("owner")]);
     assert.equal((await (await call("owner")).json()).length, 1);
     for (const category of ["finance", "mental-health", "fitness", "relationships"]) {

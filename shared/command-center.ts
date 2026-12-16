@@ -28,8 +28,9 @@ export type BriefingLog = {
   groups: { heading: string; kicker?: string; items: string[] }[];
 };
 export type CommandBriefing = {
-  northStar: string;
-  objective: string;
+  // The mission block shows only when one of these is set.
+  northStar?: string;
+  objective?: string;
   principles: string[];
   metrics: { label: string; value: string; context: string }[];
   businesses: BusinessBranch[];
@@ -46,12 +47,15 @@ export type CommandBriefing = {
 };
 export type CommandEntry = CommandEntryInput & {
   id: string; updatedAt: string; briefing?: CommandBriefing;
+  // Order of the entry's sections as the user arranged them (block ids); saved on its own, not with the entry text.
+  layout?: string[];
 };
+export const commandLayoutInput = z.object({ layout: z.array(z.string().max(60)).max(60) });
 
 const shortText = z.string().max(2000);
 const textList = z.array(shortText).max(50);
 export const commandBriefingSchema: z.ZodType<CommandBriefing> = z.object({
-  northStar: shortText, objective: shortText, principles: textList,
+  northStar: shortText.optional(), objective: shortText.optional(), principles: textList,
   metrics: z.array(z.object({ label: shortText, value: shortText, context: shortText })).max(20),
   businesses: z.array(z.object({
     name: shortText, role: shortText, status: shortText, thesis: shortText,
