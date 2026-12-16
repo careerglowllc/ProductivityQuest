@@ -596,8 +596,10 @@ export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
   const [delegationTask, setDelegationTask] = useState(false);
   const [velin, setVelin] = useState(false);
 
-  // Auto-calculate gold value whenever duration or importance changes
-  const goldValue = calculateGoldValue(importance, parseInt(duration) || 30);
+  // Auto-calculate gold value whenever duration or importance changes.
+  // A reminder has no length, so its slider is hidden and it always uses the default duration.
+  const effectiveDuration = questType === "reminder" ? "30" : duration;
+  const goldValue = calculateGoldValue(importance, parseInt(effectiveDuration) || 30);
 
   const createTaskMutation = useMutation({
     mutationFn: async (taskData: any) => {
@@ -700,7 +702,7 @@ export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
       return;
     }
 
-    const durationNum = parseInt(duration);
+    const durationNum = parseInt(effectiveDuration);
     if (isNaN(durationNum) || durationNum <= 0) {
       toast({
         title: "Invalid Duration",
@@ -884,7 +886,8 @@ export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
             <p className="text-xs text-yellow-400/60">{description.length}/2000 characters</p>
           </div>
 
-          {/* Duration — Slider */}
+          {/* Duration — Slider (not for reminders, which have no length) */}
+          {questType !== "reminder" && (
           <div className="space-y-3">
             <Label className="text-yellow-200">
               Duration <span className="text-red-400">*</span>
@@ -907,6 +910,7 @@ export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
               </span>
             </div>
           </div>
+          )}
 
           {/* Gold Value (auto-calculated) */}
           <div className="space-y-2">
@@ -923,7 +927,7 @@ export function AddTaskModal({ open, onOpenChange }: AddTaskModalProps) {
               className="bg-slate-800/30 border-yellow-600/20 text-yellow-300 cursor-not-allowed"
             />
             <p className="text-xs text-yellow-400/60">
-              Based on duration ({duration} min) and importance ({importance})
+              {questType === "reminder" ? `Based on importance (${importance})` : `Based on duration (${duration} min) and importance (${importance})`}
             </p>
           </div>
 

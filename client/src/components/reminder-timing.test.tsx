@@ -61,6 +61,15 @@ test("creating a reminder: choose the timing, and on a date the date is required
   assert.ok(create.includes("A reminder on a date needs that date, like the birthday it is for."));
 });
 
+test("creating a reminder: no duration slider, it is saved with the default duration, and gold ignores any length picked before", () => {
+  const create = read("./add-task-modal.tsx");
+  assert.ok(create.includes('{questType !== "reminder" && (\n          <div className="space-y-3">\n            <Label className="text-yellow-200">\n              Duration'), "slider only for other quest types");
+  assert.ok(create.includes('const effectiveDuration = questType === "reminder" ? "30" : duration;'));
+  assert.ok(create.includes("calculateGoldValue(importance, parseInt(effectiveDuration) || 30)"));
+  assert.ok(create.includes("const durationNum = parseInt(effectiveDuration);"), "saved and validated from the effective value");
+  assert.ok(create.includes('questType === "reminder" ? `Based on importance (${importance})`'), "gold note does not mention a duration that is not shown");
+});
+
 test("editing a reminder: change the timing, which needs the date first, and see the two days it shows", () => {
   const modal = read("./task-detail-modal.tsx");
   assert.ok(modal.includes("{displayedQuestType === 'reminder' && (") && modal.includes('data-testid="reminder-timing-card"'));
