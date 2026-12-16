@@ -23,6 +23,7 @@
 .command-center p { line-height:1.65; }
 .cc-muted { color:var(--cc-muted); font-size:13px; }
 .cc-hero p { max-width:560px; }
+.cc-tag { display:inline-flex; align-items:center; gap:7px; margin:0 0 12px; padding:5px 12px; border:1px solid var(--cc-accent); border-radius:999px; background:var(--cc-soft); font:600 10px 'IBM Plex Mono',monospace; letter-spacing:.12em; text-transform:uppercase; color:var(--cc-accent); }
 .cc-button { display:inline-flex; gap:8px; align-items:center; justify-content:center; border:1px solid var(--cc-line); border-radius:5px; padding:10px 14px; font-size:12px; font-weight:600; background:var(--cc-panel); color:var(--cc-ink); cursor:pointer; }
 .cc-button:hover { border-color:var(--cc-accent); }
 .cc-button:disabled { opacity:.55; cursor:not-allowed; }

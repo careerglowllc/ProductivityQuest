@@ -301,3 +301,13 @@ test("the planning targets are a compact one-row, three-column widget about a th
   assert.ok(css.includes(".cc-block-narrow .cc-metrics { grid-template-columns:repeat(3,minmax(0,1fr));"), "three columns in one row");
   assert.ok(css.includes("@media (max-width:1000px) { .cc-board-grid { grid-template-columns:1fr; } .cc-block-half > .cc-panel { height:auto; } .cc-block-narrow { width:100%; } }"), "full width when the page is narrow");
 });
+
+test("the Command Center says it is the strategic planning journal, in a tag under the title, above the unchanged subheader copy", () => {
+  const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
+  const hero = page.slice(page.indexOf('<header className="cc-hero">'), page.indexOf("</header>"));
+  const title = hero.indexOf("<h1>Command Center</h1>"), tag = hero.indexOf('data-testid="cc-tag"'), copy = hero.indexOf("Step above the day-to-day.");
+  assert.ok(title > 0 && tag > title && copy > tag, "title, then the tag, then the copy");
+  assert.ok(hero.includes("Strategic planning journal</span>"));
+  assert.ok(hero.includes("Step above the day-to-day. Debrief the decisions, trade-offs, and next moves that shape your macro goals."), "the copy is as it was");
+  assert.ok(readFileSync(new URL("./command-center.css", import.meta.url), "utf8").includes(".cc-tag { display:inline-flex;"));
+});

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, Compass, LayoutGrid, LockKeyhole, Pencil, Plus, Radar, RefreshCw, Trash2 } from "lucide-react";
+import { Check, Compass, LayoutGrid, LockKeyhole, NotebookPen, Pencil, Plus, Radar, RefreshCw, Trash2 } from "lucide-react";
 import { ToastAction } from "@/components/ui/toast";
 import { useToast } from "@/hooks/use-toast";
 import { serverMessage, useCommandEntries } from "@/components/command-center/use-command-entries";
@@ -105,7 +105,7 @@ export default function CommandCenter() {
   };
   return <div className="command-center"><main className="cc-wrap">
     <div className="cc-topline cc-kicker"><span><Radar size={15} />Star command / personal strategy</span><span><LockKeyhole size={12} /><span className="cc-secondary-label">Private strategy journal</span></span></div>
-    <header className="cc-hero"><div><p className="cc-kicker">Your attention is the scarce resource.</p><h1>Command Center</h1><p className="cc-muted">Step above the day-to-day. Debrief the decisions, trade-offs, and next moves that shape your macro goals.</p></div><div className="cc-actions"><ExportMenu entries={entries.data ?? []} selected={editor ? undefined : selected} /><button className="cc-button primary" onClick={() => openEditor()}><Plus size={16} />New strategy entry</button></div></header>
+    <header className="cc-hero"><div><p className="cc-kicker">Your attention is the scarce resource.</p><h1>Command Center</h1><span className="cc-tag" data-testid="cc-tag"><NotebookPen aria-hidden size={12} />Strategic planning journal</span><p className="cc-muted">Step above the day-to-day. Debrief the decisions, trade-offs, and next moves that shape your macro goals.</p></div><div className="cc-actions"><ExportMenu entries={entries.data ?? []} selected={editor ? undefined : selected} /><button className="cc-button primary" onClick={() => openEditor()}><Plus size={16} />New strategy entry</button></div></header>
     <div className="cc-actions" style={{ marginBottom: 20 }}><ImportBriefing onImported={entry => { setDate(entry.date); setCategory(entry.category); setSelectedId(entry.id); setEditor(null); setNotice("Private briefing imported."); }} /></div>
     {notice && <div className="cc-toast" role="status"><Check size={14} style={{ display: "inline", marginRight: 8 }} />{notice}</div>}
     {entries.isLoading ? <div aria-label="Loading strategy entries" aria-busy="true"><div className="cc-skeleton" style={{ height: 70 }} /><div className="cc-skeleton" style={{ height: 250 }} /><div className="cc-skeleton" /></div> : entries.isError ? <div className="cc-empty" role="alert"><Radar size={34} /><h2>Debrief unavailable</h2><p className="cc-muted">Your strategy entries could not be loaded. Check your connection and try again.</p><button className="cc-button" disabled={entries.isFetching} onClick={() => entries.refetch()}><RefreshCw size={14} />{entries.isFetching ? "Retrying…" : "Retry"}</button></div> :
