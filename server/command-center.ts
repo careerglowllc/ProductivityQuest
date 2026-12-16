@@ -60,8 +60,8 @@ export function registerCommandCenter(app: Express, auth: RequestHandler, store:
       const userId = req.session.userId!;
       const existing = await store.get(userId, req.params.id);
       if (!existing) return res.status(404).json({ message: "Entry not found." });
-      // Only the order changes: the text, the dates and updatedAt (which sorts the log) stay as they were.
-      const entry = { ...existing, layout: parsed.data.layout };
+      // Only the view changes: the text, the dates and updatedAt (which sorts the log) stay as they were.
+      const entry = { ...existing, layout: parsed.data.layout, ...(parsed.data.collapsed ? { collapsed: parsed.data.collapsed } : {}) };
       if (!await store.update(userId, entry)) return res.status(404).json({ message: "Entry not found." });
       res.json(entry);
     } catch {

@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, GripVertical } from "lucide-react";
 import type { CommandEntry } from "@shared/command-center";
 import { blockSpans, moveBlock, resolveBlockOrder, sameOrder } from "@/lib/command-block-order";
 import { ReadingProgress, entryBlocks } from "./briefing";
 import { scrollToId } from "./briefing-visuals";
 
-// An entry's sections as a board you can rearrange: drag the grip (desktop) or use the arrows under "Rearrange" (phones).
-// The order belongs to the entry and is saved on its own, a moment after the last move.
-export function EntryBoard({ entry, onEdit, onLayoutChange }: { entry: CommandEntry; onEdit: () => void; onLayoutChange?: (id: string, order: string[]) => void }) {
+// An entry's sections as a board you can rearrange: drag the grip (desktop) or use the arrows under "Rearrange" (phones),
+// and fold any section down to its heading. Order and folded sections belong to the entry and are saved on their own,
+// a moment after the last change.
+export type BoardView = { layout: string[]; collapsed: string[] };
+export function EntryBoard({ entry, onEdit, onLayoutChange }: { entry: CommandEntry; onEdit: () => void; onLayoutChange?: (id: string, view: BoardView) => void }) {
   const reduced = useReducedMotion();
   const blocks = entryBlocks(entry, onEdit, reduced);
   const defaults = blocks.map(block => block.id);
   const [saved, setSaved] = useState<string[] | undefined>(entry.layout);
+  const [collapsedIds, setCollapsedIds] = useState<string[]>(entry.collapsed ?? []);
   const [arranging, setArranging] = useState(false);
   const [overId, setOverId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -26,29 +29,40 @@ export function EntryBoard({ entry, onEdit, onLayoutChange }: { entry: CommandEn
 
   const notify = useRef(onLayoutChange);
   notify.current = onLayoutChange;
-  const pending = useRef<{ timer: number; order: string[] } | null>(null);
+  const latest = useRef<BoardView>({ layout: entry.layout ?? [], collapsed: entry.collapsed ?? [] });
+  const pending = useRef<{ timer: number; view: BoardView } | null>(null);
   const flush = () => {
     if (!pending.current) return;
     window.clearTimeout(pending.current.timer);
-    const { order: next } = pending.current;
+    const { view } = pending.current;
     pending.current = null;
-    notify.current?.(entry.id, next);
+    notify.current?.(entry.id, view);
   };
-  // A move made just before leaving the entry is still saved.
+  // A change made just before leaving the entry is still saved.
   useEffect(() => flush, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const commit = (next: string[]) => {
-    setSaved(next);
+  const commit = (change: { order?: string[]; collapsed?: string[] }) => {
+    const next: BoardView = { layout: change.order ?? latest.current.layout, collapsed: change.collapsed ?? latest.current.collapsed };
+    latest.current = next;
+    if (change.order) setSaved(change.order);
+    if (change.collapsed) setCollapsedIds(change.collapsed);
     if (pending.current) window.clearTimeout(pending.current.timer);
-    pending.current = { order: next, timer: window.setTimeout(flush, 600) };
+    pending.current = { view: next, timer: window.setTimeout(flush, 600) };
+  };
+  const toggle = (id: string) => commit({ collapsed: collapsedIds.includes(id) ? collapsedIds.filter(other => other !== id) : [...collapsedIds, id] });
+  // Jumping to a folded section opens it first.
+  const jumpTo = (id: string, anchor: string) => {
+    if (!collapsedIds.includes(id)) { scrollToId(anchor, reduced); return; }
+    commit({ collapsed: collapsedIds.filter(other => other !== id) });
+    window.setTimeout(() => scrollToId(anchor, reduced), 60);
   };
 
   const moveTo = (from: string, to: string) => {
-    if (from !== to) commit(moveBlock(order, order.indexOf(from), order.indexOf(to)));
+    if (from !== to) commit({ order: moveBlock(order, order.indexOf(from), order.indexOf(to)) });
   };
   // The moved block can land off screen, so bring it back into view.
   const nudge = (id: string, delta: -1 | 1) => {
     const at = order.indexOf(id);
-    commit(moveBlock(order, at, at + delta));
+    commit({ order: moveBlock(order, at, at + delta) });
     window.setTimeout(() => document.querySelector(`[data-block="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" }), 60);
   };
   const endDrag = () => { dragFrom.current = null; setDraggingId(null); setOverId(null); };
@@ -57,19 +71,20 @@ export function EntryBoard({ entry, onEdit, onLayoutChange }: { entry: CommandEn
   const jumps = ordered.filter(block => block.jump);
   return <>
     {entry.briefing && <ReadingProgress />}
-    {jumps.length > 0 && <nav className="cc-jump" aria-label="Jump to a section">{jumps.map(block => <button type="button" key={block.id} onClick={() => scrollToId(block.jump!.anchor, reduced)}>{block.jump!.label}</button>)}</nav>}
+    {jumps.length > 0 && <nav className="cc-jump" aria-label="Jump to a section">{jumps.map(block => <button type="button" key={block.id} onClick={() => jumpTo(block.id, block.jump!.anchor)}>{block.jump!.label}</button>)}</nav>}
     <div className="cc-board-bar">
       <span className="cc-muted">{arranging ? "Use the arrows to move a section up or down." : "Drag the grip on any section to rearrange this entry."}</span>
       <div className="cc-actions">
-        {custom && <button type="button" className="cc-button" data-testid="cc-reset-order" onClick={() => commit([])}>Reset order</button>}
+        {custom && <button type="button" className="cc-button" data-testid="cc-reset-order" onClick={() => commit({ order: [] })}>Reset order</button>}
         <button type="button" className="cc-button" aria-pressed={arranging} data-testid="cc-rearrange" onClick={() => setArranging(value => !value)}>{arranging ? "Done" : "Rearrange"}</button>
       </div>
     </div>
     <div className={`cc-board-grid cc-board ${arranging ? "arranging" : ""}`}>
       {ordered.map((block, i) => {
         const number = block.numbered ? String(++numbered).padStart(2, "0") : undefined;
+        const folded = collapsedIds.includes(block.id);
         return <div key={block.id} data-block={block.id}
-          className={`cc-block cc-block-${spans.get(block.id)} ${overId === block.id && draggingId !== block.id ? "cc-drop-target" : ""} ${draggingId === block.id ? "cc-dragging" : ""}`}
+          className={`cc-block cc-block-${spans.get(block.id)} ${folded ? "cc-collapsed" : ""} ${overId === block.id && draggingId !== block.id ? "cc-drop-target" : ""} ${draggingId === block.id ? "cc-dragging" : ""}`}
           onDragOver={e => { if (dragFrom.current) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOverId(block.id); } }}
           onDrop={e => { e.preventDefault(); if (dragFrom.current) moveTo(dragFrom.current, block.id); endDrag(); }}>
           <div className="cc-block-tools">
@@ -77,6 +92,9 @@ export function EntryBoard({ entry, onEdit, onLayoutChange }: { entry: CommandEn
               <button type="button" aria-label={`Move ${block.label} up`} disabled={i === 0} onClick={() => nudge(block.id, -1)}><ChevronUp size={15} /></button>
               <button type="button" aria-label={`Move ${block.label} down`} disabled={i === ordered.length - 1} onClick={() => nudge(block.id, 1)}><ChevronDown size={15} /></button>
             </>}
+            <button type="button" className="cc-fold" aria-expanded={!folded} aria-label={`${folded ? "Expand" : "Collapse"} ${block.label}`} title={folded ? "Expand" : "Collapse"} onClick={() => toggle(block.id)}>
+              {folded ? <ChevronsUpDown aria-hidden size={15} /> : <ChevronsDownUp aria-hidden size={15} />}
+            </button>
             <button type="button" className="cc-grip" draggable aria-label={`Drag to move ${block.label}`} title="Drag to rearrange"
               onDragStart={e => {
                 dragFrom.current = block.id; setDraggingId(block.id);

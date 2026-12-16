@@ -92,6 +92,17 @@ test("Command Center: private import, persistent edits, validation, CRUD and del
     const afterEdit = (await (await call("owner")).json())[0];
     assert.deepEqual(afterEdit.layout, ["notes", "ventures"], "editing the text keeps the order and cannot set it");
     assert.equal(afterEdit.title, "Renamed");
+    // Folded sections save with the order; leaving them out of a request keeps what was folded.
+    assert.equal((await call("owner", "PATCH", `/${seed.id}/layout`, { layout: ["notes", "ventures"], collapsed: "ventures" })).status, 400);
+    assert.equal((await call("owner", "PATCH", `/${seed.id}/layout`, { layout: ["notes", "ventures"], collapsed: ["ventures"] })).status, 200);
+    assert.deepEqual((await (await call("owner")).json())[0].collapsed, ["ventures"]);
+    assert.equal((await call("owner", "PATCH", `/${seed.id}/layout`, { layout: ["ventures"] })).status, 200);
+    const afterFold = (await (await call("owner")).json())[0];
+    assert.deepEqual([afterFold.layout, afterFold.collapsed], [["ventures"], ["ventures"]]);
+    assert.equal((await call("owner", "PATCH", `/${seed.id}/layout`, { layout: ["ventures"], collapsed: [] })).status, 200);
+    assert.deepEqual((await (await call("owner")).json())[0].collapsed, [], "unfolding everything is saved too");
+    assert.equal((await call("owner", "PATCH", `/${seed.id}`, { ...edited, title: "Renamed", collapsed: ["x"] })).status, 200);
+    assert.deepEqual((await (await call("owner")).json())[0].collapsed, [], "editing the text cannot set what is folded");
     await Promise.all([call("owner"), call("owner")]);
     assert.equal((await (await call("owner")).json()).length, 1);
     for (const category of ["finance", "mental-health", "fitness", "relationships"]) {

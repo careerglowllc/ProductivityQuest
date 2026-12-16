@@ -162,13 +162,35 @@ test("the conversion pathway shows whatever steps the entry gives it, in order",
   assert.ok(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1])));
 });
 
+test("every section has a collapse button, shown open by default, and the ones saved as folded come back folded", () => {
+  const open = render(noMission);
+  assert.equal((open.match(/class="cc-fold"/g) ?? []).length, blockIds(open).length, "a fold button on every block");
+  assert.ok(open.includes('aria-label="Collapse Operating principles"') && open.includes('aria-expanded="true"'));
+  assert.ok(!open.includes("cc-collapsed"));
+  const folded = render(noMission, { notes: "My notes", collapsed: ["ventures", "notes", "gone"] });
+  assert.match(folded, /data-block="ventures" class="cc-block cc-block-full cc-collapsed/);
+  assert.match(folded, /data-block="notes" class="cc-block cc-block-full cc-collapsed/);
+  assert.doesNotMatch(folded, /data-block="principles" class="[^"]*cc-collapsed/);
+  assert.ok(folded.includes('aria-label="Expand Venture command map"') && folded.includes('aria-expanded="false"'));
+});
+
+test("a folded section keeps its heading in the page, so it can still be found, jumped to and expanded", () => {
+  const html = render(noMission, { collapsed: ["ventures"] });
+  assert.ok(html.includes("<h3>Venture command map</h3>") && html.includes('id="cc-ventures"'));
+  assert.ok(html.includes(">Ventures</button>"), "its jump link is still there");
+  const board = readFileSync(new URL("./entry-board.tsx", import.meta.url), "utf8");
+  assert.ok(board.includes("const jumpTo = (id: string, anchor: string) =>") && board.includes("commit({ collapsed: collapsedIds.filter(other => other !== id) })"), "jumping to a folded section opens it first");
+  const css = readFileSync(new URL("./command-center.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".cc-block.cc-collapsed > .cc-panel > :not(.cc-section-heading) { display:none; }"));
+});
+
 test("the page shows the board for the entry on screen and saves its order on its own route, not with the entry text", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const page = read("../../pages/command-center.tsx");
-  assert.ok(page.includes("<EntryBoard entry={selected} onEdit={() => openEditor(selected)} onLayoutChange={(id, order) => layout.mutate({ id, layout: order })} />"));
+  assert.ok(page.includes("<EntryBoard entry={selected} onEdit={() => openEditor(selected)} onLayoutChange={(id, view) => layout.mutate({ id, ...view })} />"));
   assert.ok(page.indexOf("<motion.article key={selected.id}") < page.indexOf("<EntryBoard"), "the board is keyed by the entry, so each entry starts from its own saved order");
   const hook = read("./use-command-entries.ts");
-  assert.ok(hook.includes("`/api/command-center/${encodeURIComponent(id)}/layout`") && hook.includes("{ layout }"));
+  assert.ok(hook.includes("`/api/command-center/${encodeURIComponent(id)}/layout`") && hook.includes("{ layout, collapsed }"));
   const board = read("./entry-board.tsx");
   assert.ok(board.includes("draggable") && board.includes("onDragStart") && board.includes("onDrop") && board.includes("aria-label={`Move ${block.label} up`}"), "drag on desktop, arrows for touch");
 });

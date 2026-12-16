@@ -195,8 +195,17 @@
 .cc-block-tools .cc-grip { cursor:grab; opacity:.55; }
 .cc-block-tools .cc-grip:active { cursor:grabbing; }
 .cc-block:hover .cc-grip, .cc-block-tools .cc-grip:focus-visible { opacity:1; }
-.cc-block .cc-section-heading { padding-right:44px; }
-.cc-board.arranging .cc-section-heading { padding-right:104px; }
+.cc-block-tools .cc-fold { opacity:.55; }
+.cc-block:hover .cc-fold, .cc-block-tools .cc-fold:focus-visible { opacity:1; }
+.cc-block .cc-section-heading { padding-right:76px; }
+.cc-board.arranging .cc-section-heading { padding-right:132px; }
+/* A folded section keeps its heading (and the mission/targets labels) and hides the rest */
+.cc-block.cc-collapsed > .cc-panel { height:auto; }
+.cc-block.cc-collapsed > .cc-panel > :not(.cc-section-heading) { display:none; }
+.cc-block.cc-collapsed > .cc-panel > .cc-section-heading { margin-bottom:0; }
+.cc-block.cc-collapsed .cc-north > :not(.cc-kicker) { display:none; }
+.cc-block.cc-collapsed .cc-metrics { display:none; }
+.cc-block-half.cc-collapsed { align-self:start; }
 .cc-board.arranging .cc-block { outline:1px dashed var(--cc-line); outline-offset:4px; }
 .cc-block.cc-drop-target { outline:2px solid var(--cc-accent); outline-offset:4px; }
 .cc-block.cc-dragging { opacity:.45; }

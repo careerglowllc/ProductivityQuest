@@ -16,11 +16,11 @@ export function useCommandEntries() {
     mutationFn: async (id: string) => { await apiRequest("DELETE", `/api/command-center/${encodeURIComponent(id)}`); },
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ["/api/command-center"] }); },
   });
-  // Saves only the section order, and updates the cached entry in place so the page does not reload around the drag.
+  // Saves only the section order and which sections are folded, and updates the cached entry in place so the page does not reload around a drag.
   const layout = useMutation({
-    mutationFn: async ({ id, layout }: { id: string; layout: string[] }) => { await apiRequest("PATCH", `/api/command-center/${encodeURIComponent(id)}/layout`, { layout }); },
-    onSuccess: (_data, { id, layout }) => {
-      client.setQueryData<CommandEntry[]>(["/api/command-center"], old => old?.map(entry => entry.id === id ? { ...entry, layout } : entry));
+    mutationFn: async ({ id, layout, collapsed }: { id: string; layout: string[]; collapsed?: string[] }) => { await apiRequest("PATCH", `/api/command-center/${encodeURIComponent(id)}/layout`, { layout, collapsed }); },
+    onSuccess: (_data, { id, layout, collapsed }) => {
+      client.setQueryData<CommandEntry[]>(["/api/command-center"], old => old?.map(entry => entry.id === id ? { ...entry, layout, ...(collapsed ? { collapsed } : {}) } : entry));
     },
   });
   return { entries, save, remove, layout };

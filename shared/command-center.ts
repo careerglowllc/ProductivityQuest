@@ -47,10 +47,13 @@ export type CommandBriefing = {
 };
 export type CommandEntry = CommandEntryInput & {
   id: string; updatedAt: string; briefing?: CommandBriefing;
-  // Order of the entry's sections as the user arranged them (block ids); saved on its own, not with the entry text.
+  // Order of the entry's sections as the user arranged them (block ids), and the ones folded down to their heading;
+  // both save on their own, not with the entry text.
   layout?: string[];
+  collapsed?: string[];
 };
-export const commandLayoutInput = z.object({ layout: z.array(z.string().max(60)).max(60) });
+const blockIds = z.array(z.string().max(60)).max(60);
+export const commandLayoutInput = z.object({ layout: blockIds, collapsed: blockIds.optional() });
 
 const shortText = z.string().max(2000);
 const textList = z.array(shortText).max(50);
