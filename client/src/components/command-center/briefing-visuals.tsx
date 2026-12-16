@@ -44,7 +44,7 @@ const toneOf = (status: string) => /protect/i.test(status) ? "protect" : /resolv
 const toneRank = ["protect", "resolve", "maintain", "option", "other"];
 
 // Ventures grouped into lanes by the role/status the briefing gives each one.
-export function PortfolioBoard({ businesses, gate }: { businesses: BusinessBranch[]; gate?: string }) {
+export function PortfolioBoard({ businesses }: { businesses: BusinessBranch[] }) {
   const reduced = useReducedMotion();
   const lanes = new Map<string, BusinessBranch[]>();
   businesses.forEach(b => lanes.set(b.status, [...(lanes.get(b.status) ?? []), b]));
@@ -59,7 +59,6 @@ export function PortfolioBoard({ businesses, gate }: { businesses: BusinessBranc
           <strong>{b.name}</strong><small>{b.role}</small></button>)}
       </motion.div>)}
     </div>
-    {gate && <p className="cc-board-gate"><Target size={13} />{gate}</p>}
   </div>;
 }
 

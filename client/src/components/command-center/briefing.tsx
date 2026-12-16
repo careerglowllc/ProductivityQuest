@@ -42,6 +42,27 @@ export function AttentionAllocation({ entry, onEdit }: { entry: CommandEntry; on
   </Section>;
 }
 
+// The same plan, small: a donut beside its legend, shown under the venture lanes.
+export function AllocationSummary({ entry, onEdit }: { entry: CommandEntry; onEdit: () => void }) {
+  const reduced = useReducedMotion();
+  const illustrative = entry.allocation.length === 2 && entry.allocation[0].value === 80 && entry.allocation[1].value === 20;
+  return <div className="cc-allocation">
+    <div className="cc-chart" role="img" aria-label={`Attention allocation: ${entry.allocation.map(a => `${a.name}: ${a.value}%`).join(", ")}`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart><Pie data={entry.allocation} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={34} outerRadius={54} paddingAngle={entry.allocation.length > 1 ? 3 : 0}
+          startAngle={90} endAngle={-270} isAnimationActive={!reduced} animationDuration={1000} animationEasing="ease-out" stroke="var(--cc-panel)" strokeWidth={2}>
+          {entry.allocation.map((a, i) => <Cell key={a.name + i} fill={allocationColors[i]} />)}
+        </Pie><Tooltip formatter={(value: number, name: string) => [`${value}% of planned attention`, name]} contentStyle={{ background: "var(--cc-panel)", border: "1px solid var(--cc-line)", color: "var(--cc-ink)", borderRadius: 5 }} /></PieChart>
+      </ResponsiveContainer>
+    </div>
+    <div className="cc-allocation-body">
+      <p className="cc-kicker">{illustrative ? "Attention · illustrative 80/20 model" : "Attention plan"} · share of planned attention, not revenue or measured time</p>
+      <ul aria-label="Attention allocation text alternative">{entry.allocation.map((a, i) => <li key={i} className="cc-legend"><span><i className="cc-swatch" style={{ background: allocationColors[i] }} />{a.name}</span><strong>{a.value}%</strong></li>)}</ul>
+      <button type="button" className="cc-link" onClick={onEdit}>Edit allocation <ArrowRight size={12} /></button>
+    </div>
+  </div>;
+}
+
 export function ReadingProgress() {
   const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll();
@@ -66,16 +87,17 @@ export function entryBlocks(entry: CommandEntry, onEdit: () => void, reduced: bo
   const b = entry.briefing;
   const blocks: Block[] = [];
   if (b) {
-    const gate = b.businesses.length ? b.principles.find(p => /nothing new/i.test(p)) : undefined;
     const { creativeSprint, delegation, capitalLadder, compoundCycle, success } = b;
     const hasCapital = !!capitalLadder?.length, hasLoop = !!compoundCycle?.length, hasSuccess = !!success?.length;
     if (b.northStar || b.objective) blocks.push({ id: "north", label: "Mission directive", render: () => <Reveal><div className="cc-north"><p className="cc-kicker">Mission directive / north star</p>{b.northStar && <h3>{b.northStar}</h3>}{b.objective && <p className="cc-muted">{b.objective}</p>}</div></Reveal> });
     if (b.metrics.length > 0) blocks.push({ id: "metrics", label: "Planning targets", render: () => <><p className="cc-kicker" style={{ marginBottom: 12 }}>Planning targets · not measured results</p><div className="cc-metrics">{b.metrics.map((m, i) => <Reveal className="cc-metric" key={i} delay={i * 0.08}><span className="cc-kicker">{m.label}</span><strong><CountUp text={m.value} /></strong><p>{m.context}</p></Reveal>)}</div></> });
-    blocks.push({ id: "attention", label: "Attention allocation", half: true, jump: { anchor: "cc-attention", label: "Attention" }, render: () => <AttentionAllocation entry={entry} onEdit={onEdit} /> });
+    // With ventures the plan sits inside the venture map; without them it stands alone, and is left out when empty.
+    if (b.businesses.length === 0 && entry.allocation.length > 0) blocks.push({ id: "attention", label: "Attention allocation", half: true, jump: { anchor: "cc-attention", label: "Attention" }, render: () => <AttentionAllocation entry={entry} onEdit={onEdit} /> });
     blocks.push({ id: "principles", label: "Operating principles", half: true, numbered: true, jump: { anchor: "cc-principles", label: "Principles" }, render: n => <Section title="Operating principles" number={n} icon={<ShieldCheck />} id="cc-principles"><PrincipleCards items={b.principles} /></Section> });
     if (b.businesses.length > 0) blocks.push({ id: "ventures", label: "Venture command map", numbered: true, jump: { anchor: "cc-ventures", label: "Ventures" }, render: n => <Section title="Venture command map" number={n} icon={<GitBranch />} id="cc-ventures">
       <p className="cc-muted" style={{ marginBottom: 18 }}>Ventures grouped by the job each one does. Select one to jump to its detail.</p>
-      <PortfolioBoard businesses={b.businesses} gate={gate} />
+      <PortfolioBoard businesses={b.businesses} />
+      {entry.allocation.length > 0 && <AllocationSummary entry={entry} onEdit={onEdit} />}
       {b.objective && <div className="cc-map-root"><span className="cc-kicker">Strategic objective</span><p>{b.objective}</p></div>}
       <div className="cc-map-branches">{b.businesses.map((business, i) => <motion.article className="cc-business" id={`cc-venture-${slug(business.name)}`} key={i}
         initial={reduced ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>

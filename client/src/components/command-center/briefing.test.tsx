@@ -92,7 +92,7 @@ const noMission = { ...trimmed, northStar: undefined, objective: undefined } as 
 
 test("every section is a block with a drag grip, in the default order, ending with the private notes", () => {
   const html = render(full, { notes: "My notes" });
-  assert.deepEqual(blockIds(html), ["north", "attention", "principles", "ventures", "creative", "funnel", "diagnostics", "delegation", "capital", "loop", "success", "notes"]);
+  assert.deepEqual(blockIds(html), ["north", "principles", "ventures", "creative", "funnel", "diagnostics", "delegation", "capital", "loop", "success", "notes"]);
   assert.equal(blockIds(html).at(-1), "notes", "the notes are a block too, and last by default");
   assert.equal((html.match(/class="cc-grip"/g) ?? []).length, blockIds(html).length, "a grip on every block");
   assert.ok(html.includes('aria-label="Drag to move Operating principles"') && html.includes('data-testid="cc-rearrange"'));
@@ -101,9 +101,9 @@ test("every section is a block with a drag grip, in the default order, ending wi
 });
 
 test("a saved order puts the sections where they were left, and the numbering follows what is shown", () => {
-  const html = render(noMission, { layout: ["diagnostics", "notes", "ventures", "funnel", "principles", "attention"] });
-  assert.deepEqual(blockIds(html), ["diagnostics", "notes", "ventures", "funnel", "principles", "attention"]);
-  assert.deepEqual(titles(html), ["Signal → response", "Private field notes", "Venture command map", "Conversion pathway", "Operating principles", "Attention allocation"]);
+  const html = render(noMission, { layout: ["diagnostics", "notes", "ventures", "funnel", "principles"] });
+  assert.deepEqual(blockIds(html), ["diagnostics", "notes", "ventures", "funnel", "principles"]);
+  assert.deepEqual(titles(html), ["Signal → response", "Private field notes", "Venture command map", "Conversion pathway", "Operating principles"]);
   const numbered = Array.from(html.matchAll(/<h3>([^<]+)<\/h3><span class="cc-section-number">(\d+)<\/span>/g), (m) => [m[1], m[2]]);
   assert.deepEqual(numbered, [["Signal → response", "01"], ["Venture command map", "02"], ["Conversion pathway", "03"], ["Operating principles", "04"]]);
   assert.ok(html.includes("cc-reset-order"), "a changed order can be reset");
@@ -111,17 +111,39 @@ test("a saved order puts the sections where they were left, and the numbering fo
 
 test("sections the saved order does not know about are not lost, and ones it names that are gone are ignored", () => {
   const html = render(noMission, { layout: ["success", "funnel", "principles", "gone"] });
-  assert.deepEqual(blockIds(html), ["attention", "funnel", "diagnostics", "notes", "principles", "ventures"], "each new one lands after the section that precedes it by default");
+  assert.deepEqual(blockIds(html), ["funnel", "diagnostics", "notes", "principles", "ventures"], "each new one lands after the section that precedes it by default");
+});
+
+test("a saved order that still names the old attention block is not broken by it", () => {
+  const html = render(noMission, { layout: ["attention", "ventures", "principles"] });
+  assert.ok(!blockIds(html).includes("attention") && blockIds(html)[0] === "ventures");
 });
 
 test("two half-width sections sit side by side; one left alone takes the full width", () => {
   const paired = render(noMission);
-  assert.equal((paired.match(/cc-block-half/g) ?? []).length, 4, "attention + principles, funnel + diagnostics");
-  const alone = render(noMission, { layout: ["attention", "ventures", "principles", "notes", "funnel", "diagnostics"] });
-  assert.match(alone, /data-block="attention" class="cc-block cc-block-full/);
+  assert.equal((paired.match(/cc-block-half/g) ?? []).length, 2, "funnel + diagnostics");
+  assert.match(paired, /data-block="principles" class="cc-block cc-block-full/, "principles has no half-width neighbour");
+  const alone = render(noMission, { layout: ["ventures", "principles", "notes", "funnel", "diagnostics"] });
   assert.match(alone, /data-block="principles" class="cc-block cc-block-full/);
   assert.match(alone, /data-block="funnel" class="cc-block cc-block-half/);
   assert.match(alone, /data-block="diagnostics" class="cc-block cc-block-half/);
+});
+
+test("the attention plan is a compact donut and legend inside the venture map, with no separate section or gate tag", () => {
+  const allocation = [{ name: "Identity", value: 60 }, { name: "Rest", value: 40 }];
+  const html = render(noMission, { allocation });
+  assert.ok(!html.includes('data-block="attention"') && !html.includes("Attention allocation</h3>") && !html.includes(">Attention</button>"));
+  const ventures = html.slice(html.indexOf('id="cc-ventures"'));
+  assert.ok(ventures.includes('class="cc-allocation"') && ventures.includes("Identity") && ventures.includes("60%") && ventures.includes("Edit allocation"));
+  assert.ok(ventures.indexOf("cc-allocation") > ventures.indexOf("cc-lane"), "it sits under the venture lanes");
+  assert.ok(!render(noMission).includes("cc-allocation"), "nothing is drawn when there is no allocation");
+  assert.ok(!html.includes("cc-board-gate"), "the gate tag under the lanes is gone");
+});
+
+test("without ventures the attention plan stands alone when there is one, and is left out when there is none", () => {
+  const bare = { ...noMission, businesses: [] };
+  assert.ok(!blockIds(render(bare)).includes("attention"));
+  assert.deepEqual(blockIds(render(bare, { allocation: [{ name: "All", value: 100 }] })).slice(0, 1), ["attention"]);
 });
 
 test("an entry without a briefing is a board too: its attention plan and its notes", () => {
