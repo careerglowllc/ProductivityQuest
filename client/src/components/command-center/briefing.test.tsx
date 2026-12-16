@@ -269,3 +269,15 @@ test("the Financial strategy category uses a dollar sign icon", () => {
   const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
   assert.ok(page.includes('code: "01 / CAPITAL", icon: DollarSign }') && !page.includes("Wallet"));
 });
+
+test("the planning targets are a compact one-row, three-column widget about a third of the board wide", () => {
+  const metrics = [{ label: "One", value: "$1", context: "a" }, { label: "Two", value: "$2", context: "b" }, { label: "Three", value: "$3", context: "c" }];
+  const html = render({ ...trimmed, metrics });
+  assert.match(html, /data-block="metrics" class="cc-block cc-block-full cc-block-narrow/);
+  assert.equal((html.match(/class="cc-metric"/g) ?? []).length, 3);
+  assert.ok(!html.includes('data-block="principles" class="cc-block cc-block-full cc-block-narrow'), "only the targets are narrow");
+  const css = readFileSync(new URL("./command-center.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".cc-block-narrow { justify-self:start; width:33.34%;"));
+  assert.ok(css.includes(".cc-block-narrow .cc-metrics { grid-template-columns:repeat(3,minmax(0,1fr));"), "three columns in one row");
+  assert.ok(css.includes("@media (max-width:1000px) { .cc-board-grid { grid-template-columns:1fr; } .cc-block-half > .cc-panel { height:auto; } .cc-block-narrow { width:100%; } }"), "full width when the page is narrow");
+});

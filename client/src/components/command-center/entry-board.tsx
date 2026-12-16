@@ -99,7 +99,7 @@ export function EntryBoard({ entry, onEdit, onDelete, onLayoutChange }: { entry:
         const number = block.numbered ? String(++numbered).padStart(2, "0") : undefined;
         const folded = collapsedIds.includes(block.id);
         return <div key={block.id} data-block={block.id}
-          className={`cc-block cc-block-${spans.get(block.id)} ${folded ? "cc-collapsed" : ""} ${overId === block.id && draggingId !== block.id ? "cc-drop-target" : ""} ${draggingId === block.id ? "cc-dragging" : ""}`}
+          className={`cc-block cc-block-${spans.get(block.id)}${block.narrow ? " cc-block-narrow" : ""} ${folded ? "cc-collapsed" : ""} ${overId === block.id && draggingId !== block.id ? "cc-drop-target" : ""} ${draggingId === block.id ? "cc-dragging" : ""}`}
           onDragOver={e => { if (dragFrom.current) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setOverId(block.id); } }}
           onDrop={e => { e.preventDefault(); if (dragFrom.current) moveTo(dragFrom.current, block.id); endDrag(); }}>
           <div className="cc-block-tools">

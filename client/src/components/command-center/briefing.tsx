@@ -78,6 +78,8 @@ export type Block = {
   label: string;
   jump?: { anchor: string; label: string };
   half?: boolean;
+  // A compact widget about a third of the board wide, on a row of its own.
+  narrow?: boolean;
   numbered?: boolean;
   render: (number?: string) => ReactNode;
 };
@@ -90,7 +92,7 @@ export function entryBlocks(entry: CommandEntry, onEdit: () => void, reduced: bo
     const { creativeSprint, delegation, capitalLadder, compoundCycle, success } = b;
     const hasCapital = !!capitalLadder?.length, hasLoop = !!compoundCycle?.length, hasSuccess = !!success?.length;
     if (b.northStar || b.objective) blocks.push({ id: "north", label: "Mission directive", render: () => <Reveal><div className="cc-north"><p className="cc-kicker">Mission directive / north star</p>{b.northStar && <h3>{b.northStar}</h3>}{b.objective && <p className="cc-muted">{b.objective}</p>}</div></Reveal> });
-    if (b.metrics.length > 0) blocks.push({ id: "metrics", label: "Planning targets", render: () => <><p className="cc-kicker" style={{ marginBottom: 12 }}>Planning targets · not measured results</p><div className="cc-metrics">{b.metrics.map((m, i) => <Reveal className="cc-metric" key={i} delay={i * 0.08}><span className="cc-kicker">{m.label}</span><strong><CountUp text={m.value} /></strong><p>{m.context}</p></Reveal>)}</div></> });
+    if (b.metrics.length > 0) blocks.push({ id: "metrics", label: "Planning targets", narrow: true, render: () => <><p className="cc-kicker" style={{ marginBottom: 12 }}>Planning targets · not measured results</p><div className="cc-metrics">{b.metrics.map((m, i) => <Reveal className="cc-metric" key={i} delay={i * 0.08}><span className="cc-kicker">{m.label}</span><strong><CountUp text={m.value} /></strong><p>{m.context}</p></Reveal>)}</div></> });
     // With ventures the plan sits inside the venture map; without them it stands alone, and is left out when empty.
     if (b.businesses.length === 0 && entry.allocation.length > 0) blocks.push({ id: "attention", label: "Attention allocation", half: true, jump: { anchor: "cc-attention", label: "Attention" }, render: () => <AttentionAllocation entry={entry} onEdit={onEdit} /> });
     blocks.push({ id: "principles", label: "Operating principles", half: true, numbered: true, jump: { anchor: "cc-principles", label: "Principles" }, render: n => <Section title="Operating principles" number={n} icon={<ShieldCheck />} id="cc-principles"><PrincipleCards items={b.principles} /></Section> });
