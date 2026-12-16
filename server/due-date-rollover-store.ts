@@ -1,12 +1,29 @@
 import { and, eq, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import { db } from "./db";
-import { tasks, users } from "../shared/schema";
+import { tasks, users, type Task } from "../shared/schema";
+import { slotAfterRoll } from "../shared/calendar-slot";
+import { storage } from "./storage";
+import { googleCalendar } from "./google-calendar";
 import { createRolloverScheduler, type DateReminderStore, type RolloverStore } from "./due-date-rollover";
 import { isRecurringType, nextRecurringDateOnOrAfter } from "./recurrence";
 
 // Everything except a date-specific reminder (a reminder whose reminder_mode is "on-date"), whose date is kept as it is.
 // Written so a blank reminder_mode (every older reminder) counts as ongoing and is rolled as before.
 const notDateReminder = or(ne(tasks.questType, "reminder"), isNull(tasks.reminderMode), ne(tasks.reminderMode, "on-date"));
+
+// A moved slot also moves the quest's Google Calendar event; otherwise a two-way sync would pull the old day back.
+export async function moveCalendarEvents(userId: string, moved: Task[]) {
+  const user = await storage.getUser(userId);
+  const connected = user && ((user.googleCalendarAccessToken && user.googleCalendarRefreshToken) || (user.googleAccessToken && user.googleRefreshToken));
+  if (!connected) return;
+  for (const task of moved) {
+    try {
+      await googleCalendar.updateEvent(task, user);
+    } catch (error: any) {
+      console.error(`⚠️ [due-date rollover] could not move the calendar event of task ${task.id}:`, error?.message ?? error);
+    }
+  }
+}
 
 export const rolloverStore: RolloverStore & DateReminderStore = {
   async account(userId) {
@@ -18,17 +35,30 @@ export const rolloverStore: RolloverStore & DateReminderStore = {
     return db.select({ id: users.id, timezone: users.timezone, lastDay: users.lastDueRollDay })
       .from(users).where(eq(users.autoRollDueDates, true));
   },
-  async rollOverdue(userId, today) {
+  async rollOverdue(userId, today, timeZone) {
     // Active quests only: finished and deleted ones keep the date they had.
-    const moved = await db.update(tasks).set({ dueDate: today }).where(and(
+    const overdue = and(
       eq(tasks.userId, userId),
       eq(tasks.completed, false),
       eq(tasks.recycled, false),
       isNotNull(tasks.dueDate),
       lt(tasks.dueDate, today),
       notDateReminder,
-    )).returning({ id: tasks.id });
-    return moved.length;
+    );
+    const rows = await db.select({ id: tasks.id, dueDate: tasks.dueDate, scheduledTime: tasks.scheduledTime }).from(tasks).where(overdue);
+    let rolled = 0;
+    const moved: Task[] = [];
+    for (const row of rows) {
+      // A slot left on a day that has passed comes along to today, at the same time; one already on today or later stays.
+      const slot = slotAfterRoll(row.scheduledTime, row.dueDate, today, timeZone);
+      const [task] = await db.update(tasks).set(slot ? { dueDate: today, scheduledTime: slot } : { dueDate: today })
+        .where(and(eq(tasks.id, row.id), overdue)).returning();
+      if (!task) continue;
+      rolled++;
+      if (slot && task.googleEventId) moved.push(task);
+    }
+    if (moved.length) await moveCalendarEvents(userId, moved);
+    return rolled;
   },
   async advanceDateReminders(userId, today) {
     // Open date-specific reminders whose date has passed. A repeating one (a yearly birthday) moves on to its next date;

@@ -8,6 +8,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient, invalidateCalendarEvents } from "@/lib/queryClient";
 import { useTheme } from "@/contexts/theme-context";
+import { detectTimeZone } from "@/lib/timezone";
 
 // Timezone options
 const TIMEZONES = [
@@ -35,7 +36,7 @@ export default function TimezoneSettingsPage() {
   });
 
   // Get current timezone from settings or browser default
-  const currentTimezone = settings?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const currentTimezone = settings?.timezone || detectTimeZone(TIMEZONES.map(tz => tz.value));
   const [selectedTimezone, setSelectedTimezone] = useState(currentTimezone);
 
   // Update selected timezone when settings load
@@ -73,7 +74,7 @@ export default function TimezoneSettingsPage() {
   };
 
   const handleAutoDetect = () => {
-    const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const browserTimezone = detectTimeZone(TIMEZONES.map(tz => tz.value));
     setSelectedTimezone(browserTimezone);
     // If the detected timezone is different from current, show save button
     if (browserTimezone !== currentTimezone) {

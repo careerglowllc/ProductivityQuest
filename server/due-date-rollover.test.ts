@@ -157,7 +157,25 @@ test("the store moves only active quests with an earlier due date, and only that
   for (const condition of ["eq(tasks.userId, userId)", "eq(tasks.completed, false)", "eq(tasks.recycled, false)", "isNotNull(tasks.dueDate)", "lt(tasks.dueDate, today)"]) {
     assert.ok(roll.includes(condition), condition);
   }
-  assert.ok(roll.includes("set({ dueDate: today })") && !roll.includes("startDate") && !roll.includes("scheduledTime"), "only the due date changes");
+  assert.ok(roll.includes("dueDate: today") && !roll.includes("startDate"), "the due date moves; the start date stays");
+  assert.ok(roll.includes("const slot = slotAfterRoll(row.scheduledTime, row.dueDate, today, timeZone);"),
+    "a calendar slot left on a day that has passed comes along, or the quest is due today but shows on yesterday's calendar");
+  assert.ok(roll.includes("set(slot ? { dueDate: today, scheduledTime: slot } : { dueDate: today })"), "a slot still ahead is left where it is");
+  assert.ok(roll.includes(".where(and(eq(tasks.id, row.id), overdue))"), "only if it is still overdue when written");
+  assert.ok(roll.includes("if (slot && task.googleEventId) moved.push(task);") && roll.includes("await moveCalendarEvents(userId, moved);"),
+    "its Google Calendar event moves too, so a two-way sync does not pull the old day back");
+});
+
+test("the rollover hands the account's time zone to the store, so slots keep their clock time where the account is", async () => {
+  const seen: Array<string | null> = [];
+  const store: RolloverStore = {
+    account: async () => ({ enabled: true, timezone: "America/Chicago", lastDay: "2026-12-15" }),
+    enabledAccounts: async () => [],
+    rollOverdue: async (_id, _today, timeZone) => { seen.push(timeZone); return 1; },
+    markRolled: async () => {},
+  };
+  assert.deepEqual(await rollOverdueIfNewDay(store, "me", new Date("2026-12-16T12:00:00Z")), { day: "2026-12-16", rolled: 1 });
+  assert.deepEqual(seen, ["America/Chicago"]);
 });
 
 test("the routes: a per-account switch, catch-up when quests are loaded, and a re-plan when settings change", () => {

@@ -24,10 +24,11 @@ import { adviseFocus } from "./smart-focus-openai";
 import { registerFitnessAi } from "./fitness-ai";
 import { planChildren, type ChildrenChoice } from "@shared/questline-delete";
 import { localDay } from "@shared/due-date-rollover";
+import { isRawDueDateCopy, defaultSlot, slotForCalendar, slotForNewDueDate } from "@shared/calendar-slot";
 import { isIsoDay } from "@shared/finance-schedule";
 import { navOrderInput } from "@shared/nav-order";
 import { advancePassedDateReminders, rollOverdueIfNewDay } from "./due-date-rollover";
-import { rolloverStore, rolloverScheduler } from "./due-date-rollover-store";
+import { moveCalendarEvents, rolloverStore, rolloverScheduler } from "./due-date-rollover-store";
 
 // Which quests a delete removes and which move up, when a quest being deleted has others after it in its
 // questline. Quests outside a questline are deleted exactly as asked.
@@ -1003,31 +1004,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // When dueDate is moved to a different day but scheduledTime was NOT explicitly
-      // provided (e.g. "move overdue to today" / reschedule), shift the existing
-      // scheduledTime to the new dueDate's day so the app calendar position and the
-      // Google Calendar event follow the new date instead of staying on the old day.
-      if (updateData.dueDate && (updateData as any).scheduledTime === undefined) {
-        const existing = await storage.getTask(id, userId);
-        if (existing?.scheduledTime) {
-          const scheduled = new Date(existing.scheduledTime);
-          const due = new Date(updateData.dueDate as any);
-          const dateChanged =
-            scheduled.getUTCFullYear() !== due.getUTCFullYear() ||
-            scheduled.getUTCMonth() !== due.getUTCMonth() ||
-            scheduled.getUTCDate() !== due.getUTCDate();
-          if (dateChanged) {
-            const isAtMidnightUTC = scheduled.getUTCHours() === 0 && scheduled.getUTCMinutes() === 0 && scheduled.getUTCSeconds() === 0;
-            const newScheduled = new Date(due);
-            if (isAtMidnightUTC) {
-              // Legacy midnight value — normalize to 9 AM local (17:00 UTC) on the new day
-              newScheduled.setUTCHours(17, 0, 0, 0);
-            } else {
-              // Preserve the existing time-of-day, just move to the new day
-              newScheduled.setUTCHours(scheduled.getUTCHours(), scheduled.getUTCMinutes(), scheduled.getUTCSeconds(), 0);
-            }
-            (updateData as any).scheduledTime = newScheduled;
-            console.log(`📅 [PATCH TASK] dueDate moved — shifting scheduledTime to new day: ${scheduled.toISOString()} → ${newScheduled.toISOString()}`);
-          }
+      // provided (e.g. reschedule), move the calendar slot to the new day at the same
+      // clock time in the account's zone, so the app calendar and the Google event follow it.
+      if (updateData.dueDate && (updateData as any).scheduledTime === undefined && existing.scheduledTime) {
+        const account = await storage.getUser(userId);
+        const moved = slotForNewDueDate(existing.scheduledTime, existing.dueDate, updateData.dueDate as Date, account?.timezone);
+        if (moved) {
+          (updateData as any).scheduledTime = moved;
+          console.log(`📅 [PATCH TASK] dueDate moved — shifting scheduledTime to new day: ${new Date(existing.scheduledTime).toISOString()} → ${moved.toISOString()}`);
         }
       }
 
@@ -1316,6 +1300,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       // Second pass: add tasks to calendar
+      const account = await storage.getUser(userId);
+      const movedEvents: Task[] = [];
       for (const taskId of taskIds) {
         const task = tasks.find(t => t.id === taskId);
         
@@ -1324,40 +1310,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
           continue;
         }
 
-        // If scheduledTime exists but dueDate has changed to a different day,
-        // move scheduledTime to the new dueDate (preserving time-of-day)
-        // scheduledTime is the source of truth for the task's calendar position.
-        // Respect an existing (non-midnight) scheduledTime so a previously moved task
-        // isn't snapped back to its dueDate. Only derive from dueDate when scheduledTime
-        // is missing or is a legacy midnight-UTC value copied from a raw dueDate.
-        let scheduledTime: Date;
-        if (task.scheduledTime) {
-          const scheduled = new Date(task.scheduledTime);
-
-          // Fix previously bad scheduledTime values that were set to midnight UTC
-          const isAtMidnightUTC = scheduled.getUTCHours() === 0 && scheduled.getUTCMinutes() === 0 && scheduled.getUTCSeconds() === 0;
-          if (isAtMidnightUTC) {
-            // This was likely set from a raw dueDate — fix it to 9 AM local (17:00 UTC) on its own day
-            scheduledTime = new Date(Date.UTC(scheduled.getUTCFullYear(), scheduled.getUTCMonth(), scheduled.getUTCDate(), 17, 0, 0));
-          } else {
-            // Honor the user's chosen schedule (e.g. dragged/moved on the calendar)
-            scheduledTime = scheduled;
-          }
-        } else {
-          // dueDate is stored as midnight UTC (e.g. 2026-02-27T00:00:00Z)
-          // Extract the UTC date components and create a 9 AM time on that date
-          // This prevents timezone issues where midnight UTC shows as previous day in US timezones
-          const due = new Date(task.dueDate);
-          scheduledTime = new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate(), 17, 0, 0));
-          // 17:00 UTC = 9:00 AM PST / 10:00 AM PDT — a sensible default calendar time
-        }
+        // The slot it has (e.g. dragged on the calendar), or one on its due day when it has none, is a raw
+        // due-date copy, or was left on a day that has passed before the day it is now due.
+        const scheduledTime = slotForCalendar({ scheduledTime: task.scheduledTime, dueDate: task.dueDate }, new Date(), account?.timezone);
 
         // Set calendarColor based on importance if not already set
         const calendarColor = task.calendarColor || getColorForImportance(task.importance);
 
-        await storage.updateTask(taskId, { scheduledTime, calendarColor }, userId);
+        const updated = await storage.updateTask(taskId, { scheduledTime, calendarColor }, userId);
+        if (updated?.googleEventId && task.scheduledTime && new Date(task.scheduledTime).getTime() !== scheduledTime.getTime()) movedEvents.push(updated);
         addedCount++;
       }
+      if (movedEvents.length) await moveCalendarEvents(userId, movedEvents);
 
       res.json({ 
         success: true, 
@@ -3175,34 +3139,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // First, set scheduledTime and calendarColor on all tasks being synced
       // This ensures they appear correctly in the app calendar
       for (const task of tasksToSync) {
-        // scheduledTime is the source of truth for where the task sits on the calendar.
-        // Respect it as-is so the Google Calendar event lands on the LATEST date the user
-        // moved the task to. Only derive from dueDate when scheduledTime is missing or is a
-        // legacy midnight-UTC value (which was copied straight from a raw dueDate).
-        let scheduledTime: Date;
-        if (task.scheduledTime) {
-          const scheduled = new Date(task.scheduledTime);
-          const isAtMidnightUTC = scheduled.getUTCHours() === 0 && scheduled.getUTCMinutes() === 0 && scheduled.getUTCSeconds() === 0;
-
-          if (isAtMidnightUTC) {
-            // Legacy/raw value — normalize to 9 AM (17:00 UTC) on the current dueDate's day
-            const due = new Date(task.dueDate!);
-            scheduledTime = new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate(), 17, 0, 0));
-            console.log(`📅 [CALENDAR SYNC] Task ${task.id} fixing midnight UTC → due date 17:00 UTC: ${scheduled.toISOString()} → ${scheduledTime.toISOString()}`);
-          } else {
-            // Honor the user's chosen schedule (e.g. dragged/moved to today on the calendar)
-            scheduledTime = scheduled;
-            console.log(`📅 [CALENDAR SYNC] Task ${task.id} keeping scheduledTime ${scheduled.toISOString()}`);
-          }
-        } else {
-          // dueDate is stored as midnight UTC (e.g. 2026-02-27T00:00:00Z)
-          // Extract the UTC date components and create a 9 AM time on that date
-          // This prevents timezone issues where midnight UTC shows as previous day in US timezones
-          const due = new Date(task.dueDate!);
-          scheduledTime = new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate(), 17, 0, 0));
-          // 17:00 UTC = 9:00 AM PST / 10:00 AM PDT — a sensible default calendar time
-          console.log(`📅 [CALENDAR SYNC] Task ${task.id} no scheduledTime, defaulting to 9 AM from dueDate: ${due.toISOString()} → ${scheduledTime.toISOString()}`);
-        }
+        // scheduledTime is the source of truth for where the task sits on the calendar, so the Google event lands
+        // on the latest day the user moved it to; see slotForCalendar for when it is placed on the due day instead.
+        const scheduledTime = slotForCalendar({ scheduledTime: task.scheduledTime, dueDate: task.dueDate! }, new Date(), user.timezone);
+        console.log(`📅 [CALENDAR SYNC] Task ${task.id} slot ${task.scheduledTime ? new Date(task.scheduledTime).toISOString() : 'none'} → ${scheduledTime.toISOString()}`);
         const calendarColor = task.calendarColor || getColorForImportance(task.importance);
         
         await storage.updateTask(task.id, { scheduledTime, calendarColor }, userId);
@@ -3845,10 +3785,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Use scheduledTime directly (we already filtered for it above)
         let startTime = new Date(task.scheduledTime!);
         
-        // Safety net: if scheduledTime is at midnight UTC, it was likely set from a raw dueDate
-        // and will display on the wrong day in US timezones. Fix it to 9 AM local (17:00 UTC).
-        if (startTime.getUTCHours() === 0 && startTime.getUTCMinutes() === 0 && startTime.getUTCSeconds() === 0) {
-          startTime = new Date(Date.UTC(startTime.getUTCFullYear(), startTime.getUTCMonth(), startTime.getUTCDate(), 17, 0, 0));
+        // Safety net: a slot that is only the raw due date copied over shows at 6 PM the day before in the US.
+        // Any other midnight-UTC slot is a time someone chose (6 PM in Chicago) and is kept.
+        if (isRawDueDateCopy(startTime, task.dueDate)) {
+          startTime = defaultSlot(startTime);
           console.log(`� [CALENDAR-EVENTS] Fixed midnight UTC scheduledTime for task ${task.id} "${task.title}" → ${startTime.toISOString()}`);
         }
         

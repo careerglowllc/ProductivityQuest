@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
 import { Task, User } from '@shared/schema';
+import { defaultSlot, dueDateForInstant, isRawDueDateCopy } from '@shared/calendar-slot';
 
 // Function to get credentials fresh each time
 function getGoogleCredentials() {
@@ -247,9 +248,9 @@ export class GoogleCalendarService {
           // Use scheduledTime if available, otherwise use dueDate
           let startTime = task.scheduledTime || task.dueDate;
           
-          // Fix midnight UTC times — these were likely set from raw dueDate and show on wrong day
-          if (startTime.getUTCHours() === 0 && startTime.getUTCMinutes() === 0 && startTime.getUTCSeconds() === 0) {
-            startTime = new Date(Date.UTC(startTime.getUTCFullYear(), startTime.getUTCMonth(), startTime.getUTCDate(), 17, 0, 0));
+          // A bare due date (no slot, or a slot that is only the due date copied over) gets the default time on its day.
+          if (isRawDueDateCopy(startTime, task.dueDate)) {
+            startTime = defaultSlot(task.dueDate);
             console.log(`📅 [SYNC TASKS] Fixed midnight UTC startTime for task ${task.id} → ${startTime.toISOString()}`);
           }
           
@@ -434,7 +435,8 @@ export class GoogleCalendarService {
             
             await storage.updateTask(task.id, {
               scheduledTime: eventStart,
-              dueDate: eventStart, // Also update due date to match
+              // Due dates are midnight UTC of their day: the day the event is on where the account is.
+              dueDate: dueDateForInstant(eventStart, user.timezone),
               duration: durationMinutes,
             }, user.id);
             

@@ -5,8 +5,8 @@ export interface RolloverStore {
   /** The account's setting, or undefined when there is no such account. */
   account(userId: string): Promise<(RolloverAccount & { enabled: boolean }) | undefined>;
   enabledAccounts(): Promise<Array<RolloverAccount & { id: string }>>;
-  /** Moves the account's active quests that are due before `today` to `today`; returns how many moved. */
-  rollOverdue(userId: string, today: Date): Promise<number>;
+  /** Moves the account's active quests that are due before `today` to `today`, with calendar slots left on a passed day; returns how many moved. */
+  rollOverdue(userId: string, today: Date, timeZone: string | null): Promise<number>;
   markRolled(userId: string, day: string): Promise<void>;
 }
 
@@ -29,7 +29,7 @@ async function rollAccount(store: RolloverStore, userId: string, account: Rollov
   const day = localDay(now, account.timezone);
   if (account.lastDay === day) return null; // already done for this local day
   // Rolling is safe to repeat, so the day is only marked once it worked; a failure is tried again.
-  const rolled = await store.rollOverdue(userId, dueDateForDay(day));
+  const rolled = await store.rollOverdue(userId, dueDateForDay(day), account.timezone);
   await store.markRolled(userId, day);
   return { day, rolled };
 }
