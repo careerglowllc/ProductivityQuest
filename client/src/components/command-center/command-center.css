@@ -72,15 +72,16 @@
 .cc-overview-card-head small { margin-left:auto; font:9px 'IBM Plex Mono',monospace; letter-spacing:.06em; color:var(--cc-muted); }
 .cc-overview-card p { margin:10px 0 0; font-size:12.5px; line-height:1.55; }
 .cc-priority-bars { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:11px; }
-.cc-priority-bars li { display:grid; grid-template-columns:170px minmax(0,1fr) 48px; align-items:center; gap:14px; font-size:12.5px; }
+.cc-priority-bars li { display:grid; grid-template-columns:170px minmax(0,1fr) 112px; align-items:center; gap:14px; font-size:12.5px; }
 .cc-priority-label { display:flex; align-items:center; gap:8px; color:var(--cc-ink); }
 .cc-priority-label svg { color:var(--cc-accent); flex-shrink:0; }
 .cc-priority-track { display:block; height:12px; background:var(--cc-soft); border-radius:6px; overflow:hidden; }
 .cc-priority-track i { display:block; height:100%; border-radius:6px; transition:width .6s ease; }
 .cc-priority-bars strong { text-align:right; font:600 13px 'IBM Plex Mono',monospace; font-variant-numeric:tabular-nums; }
+.cc-priority-bars strong small { margin-left:8px; font:400 11px 'IBM Plex Mono',monospace; color:var(--cc-muted); }
 .cc-overview-row { display:grid; grid-template-columns:170px minmax(0,1fr); gap:12px; }
 .cc-overview-total.off, .cc-overview-problem { color:var(--cc-danger); }
-@media (max-width:700px) { .cc-overview-grid { grid-template-columns:1fr; } .cc-priority-bars li { grid-template-columns:110px minmax(0,1fr) 42px; gap:10px; } .cc-overview-row { grid-template-columns:1fr; } }
+@media (max-width:700px) { .cc-overview-grid { grid-template-columns:1fr; } .cc-priority-bars li { grid-template-columns:110px minmax(0,1fr) 96px; gap:10px; } .cc-overview-row { grid-template-columns:1fr; } }
 .cc-day-switch { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 .cc-day-switch button { padding:6px 12px; border:1px solid var(--cc-line); border-radius:16px; background:var(--cc-panel); font-size:12px; color:var(--cc-ink); cursor:pointer; }
 .cc-day-switch button.active { border-color:var(--cc-accent); background:var(--cc-soft); font-weight:600; }

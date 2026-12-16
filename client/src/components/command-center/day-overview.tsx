@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LayoutGrid, Pencil } from "lucide-react";
 import { dayOverviewInput, type CommandEntry, type DayOverview, type DayOverviewInput } from "@shared/command-center";
-import { dayGoals, evenWeights, priorityBars, totalWeights, type Weights } from "@/lib/command-overview";
+import { dayGoals, evenWeights, hoursLabel, priorityBars, totalWeights, WORKING_HOURS_PER_DAY, type Weights } from "@/lib/command-overview";
 import { allocationColors } from "./briefing";
 import { categories } from "./categories";
 
@@ -58,10 +58,10 @@ export function DayOverviewPanel({ date, entries, overview, saving, error, onSav
     </form> : <>
       {overview ? <ul className="cc-priority-bars" aria-label="Priority weighting">{priorityBars(overview.weights).map(({ category, percent }) => {
         const c = categories.find(item => item.id === category)!;
-        return <li key={category} aria-label={`${c.label}: ${percent}%`}>
+        return <li key={category} aria-label={`${c.label}: ${percent}%, ${hoursLabel(percent)} of a ${WORKING_HOURS_PER_DAY}-hour day`}>
           <span className="cc-priority-label"><c.icon aria-hidden size={14} strokeWidth={1.6} />{c.label}</span>
           <span className="cc-priority-track" aria-hidden="true"><i style={{ width: `${percent}%`, background: colorOf(category) }} /></span>
-          <strong>{percent}%</strong>
+          <strong>{percent}%<small>{hoursLabel(percent)}</small></strong>
         </li>;
       })}</ul> : <p className="cc-muted">No priorities set for this date yet.</p>}
       <button type="button" className="cc-button" style={{ marginTop: 14 }} onClick={startEditing}><Pencil size={13} />{overview ? "Edit priorities and goals" : "Set priorities"}</button>

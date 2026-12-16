@@ -38,4 +38,12 @@ export function priorityBars(weights: Weights): Array<{ category: Category; perc
 
 export const totalWeights = (weights: Weights) => commandCategories.reduce((sum, category) => sum + (Number(weights[category]) || 0), 0);
 
+export const WORKING_HOURS_PER_DAY = 16;
+/** A share of the 16 working hours as "6h 24m", "48m" or "2h". */
+export function hoursLabel(percent: number): string {
+  const minutes = Math.round(percent / 100 * WORKING_HOURS_PER_DAY * 60);
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
+}
+
 export const evenWeights = (): Weights => ({ finance: 25, "mental-health": 25, fitness: 25, relationships: 25 });

@@ -35,9 +35,9 @@ test("a category with nothing logged says so, and each card opens its category",
 
 test("the priority weighting is a set of horizontal bars, biggest first, with the percentages", () => {
   const html = render();
-  assert.deepEqual(Array.from(html.matchAll(/<li aria-label="([^"]+)">/g), m => m[1]), ["Financial strategy: 40%", "Mental health: 40%", "Relationships: 15%", "Physical fitness: 5%"]);
+  assert.deepEqual(Array.from(html.matchAll(/<li aria-label="([^"]+)">/g), m => m[1]), ["Financial strategy: 40%, 6h 24m of a 16-hour day", "Mental health: 40%, 6h 24m of a 16-hour day", "Relationships: 15%, 2h 24m of a 16-hour day", "Physical fitness: 5%, 48m of a 16-hour day"]);
   for (const percent of [40, 15, 5]) assert.ok(html.includes(`style="width:${percent}%;`), `a ${percent}% bar`);
-  assert.ok(html.includes("<strong>40%</strong>") && html.includes("<strong>5%</strong>"));
+  assert.ok(html.includes("<strong>40%<small>6h 24m</small></strong>") && html.includes("<strong>5%<small>48m</small></strong>") && html.includes("<small>2h 24m</small>"), "hours of a 16-hour day beside each percent");
   assert.ok(html.includes("Edit priorities and goals"));
 });
 
