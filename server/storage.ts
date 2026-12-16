@@ -59,6 +59,7 @@ export interface IStorage {
       nwOrder?: string[];
       nwVisible?: Record<string, boolean>;
       dashOrder?: string[];
+      dashSizes?: { vertical: number[]; top: number[]; bottom: number[] };
       dashboardNickname?: string;
       navOrder?: string[];
     };
@@ -263,6 +264,7 @@ export class DatabaseStorage implements IStorage {
         nwOrder?: string[];
         nwVisible?: Record<string, boolean>;
         dashOrder?: string[];
+        dashSizes?: { vertical: number[]; top: number[]; bottom: number[] };
         dashboardNickname?: string;
         navOrder?: string[];
       };

@@ -1,23 +1,10 @@
-import { moveWidget } from "@/lib/dash-widget-order";
+import { moveWidget, resolveWidgetOrder } from "@/lib/dash-widget-order";
 
 /**
  * The order to show the sections in: the saved order for the sections it knows, and any section it has not seen
  * (a log added later) right after the one that precedes it by default.
  */
-export function resolveBlockOrder(saved: readonly string[] | undefined, defaults: readonly string[]): string[] {
-  const known = new Set(defaults);
-  const result = (saved ?? []).filter((id, i, all) => known.has(id) && all.indexOf(id) === i);
-  defaults.forEach((id, i) => {
-    if (result.includes(id)) return;
-    let at = 0;
-    for (let j = i - 1; j >= 0; j--) {
-      const place = result.indexOf(defaults[j]);
-      if (place !== -1) { at = place + 1; break; }
-    }
-    result.splice(at, 0, id);
-  });
-  return result;
-}
+export const resolveBlockOrder: (saved: readonly string[] | undefined, defaults: readonly string[]) => string[] = resolveWidgetOrder;
 
 export const moveBlock = moveWidget;
 

@@ -12,7 +12,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Coins, Trophy, CheckCircle, TrendingUp, User, Settings, LogOut, Calendar, Sparkles, ShoppingCart, Trash2, Clock, ArrowRight, Maximize2, Wrench, Palette, Brain, Briefcase, Sword, Book, Activity, Network, Users as UsersIcon, Crown, Target, ChevronDown, ChevronUp, Plus, DollarSign, GripVertical } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { moveWidget } from "@/lib/dash-widget-order";
+import { moveWidget, resolveWidgetOrder } from "@/lib/dash-widget-order";
+import { parseDashSizes, readDashSizes, sameDashSizes } from "@/lib/dash-sizes";
+import { queryClient } from "@/lib/queryClient";
+import { DEFAULT_DASH_SIZES, type DashSizes } from "@shared/dash-layout";
+import type { ImperativePanelGroupHandle } from "react-resizable-panels";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { allExpanded, readPanelOpen, toggleAll, writePanelOpen } from "@/lib/questline-panel";
 import { useTopFocus } from "@/components/smart-focus/use-top-focus";
@@ -1059,16 +1063,11 @@ export default function Dashboard() {
 
   // ── Dashboard widget drag-to-reorder ────────────────────────────────────
   type DashWidgetKey = "skills" | "schedule" | "tasks" | "finance";
-  const DEFAULT_DASH_ORDER: DashWidgetKey[] = ["skills", "schedule", "tasks", "finance"];
+  const DEFAULT_DASH_ORDER: DashWidgetKey[] = ["tasks", "schedule", "skills", "finance"];
   const [dashWidgetOrder, setDashWidgetOrder] = useState<DashWidgetKey[]>(() => {
     try {
       const saved = localStorage.getItem("dash-widget-order");
-      if (saved) {
-        const parsed = JSON.parse(saved) as DashWidgetKey[];
-        const valid = DEFAULT_DASH_ORDER.filter(k => parsed.includes(k));
-        const missing = DEFAULT_DASH_ORDER.filter(k => !parsed.includes(k));
-        return [...valid.map(k => parsed[parsed.indexOf(k)]), ...missing];
-      }
+      if (saved) return resolveWidgetOrder(JSON.parse(saved) as DashWidgetKey[], DEFAULT_DASH_ORDER);
     } catch {}
     return DEFAULT_DASH_ORDER;
   });
@@ -1080,9 +1079,9 @@ export default function Dashboard() {
     skills: "Skills overview", schedule: "Today's calendar", tasks: "Top priority tasks", finance: "Finances",
   };
 
-  // Server-persisted dashboard widget preferences
+  // Server-persisted dashboard widget preferences: the order of the four widgets and how the grid is divided, per account.
   const dashWidgetPrefsDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { data: dashWidgetPrefs } = useQuery<{ dashOrder?: string[] }>({
+  const { data: dashWidgetPrefs, isSuccess: dashPrefsLoaded } = useQuery<{ dashOrder?: string[]; dashSizes?: unknown }>({
     queryKey: ["/api/widget-preferences"],
     staleTime: Infinity,
     retry: false,
@@ -1091,26 +1090,90 @@ export default function Dashboard() {
   // Apply server prefs once loaded (server wins over localStorage for order)
   useEffect(() => {
     if (!dashWidgetPrefs?.dashOrder?.length) return;
-    const order = dashWidgetPrefs.dashOrder as DashWidgetKey[];
-    const valid = DEFAULT_DASH_ORDER.filter(k => order.includes(k));
-    const missing = DEFAULT_DASH_ORDER.filter(k => !order.includes(k));
-    const merged = [...valid.map(k => order[order.indexOf(k)]), ...missing];
+    const merged = resolveWidgetOrder(dashWidgetPrefs.dashOrder as DashWidgetKey[], DEFAULT_DASH_ORDER);
     setDashWidgetOrder(merged);
     try { localStorage.setItem("dash-widget-order", JSON.stringify(merged)); } catch {}
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dashWidgetPrefs]);
 
-  const saveDashWidgetPrefs = useCallback((order: DashWidgetKey[]) => {
-    if (dashWidgetPrefsDebounce.current) clearTimeout(dashWidgetPrefsDebounce.current);
-    dashWidgetPrefsDebounce.current = setTimeout(() => {
-      fetch("/api/widget-preferences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ dashOrder: order }),
-      }).catch(() => {/* silent */});
-    }, 800);
+  const postDashPrefs = useCallback((body: { dashOrder?: DashWidgetKey[]; dashSizes?: DashSizes }, keepalive = false) => {
+    fetch("/api/widget-preferences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      keepalive,
+      body: JSON.stringify(body),
+    }).catch(() => {/* silent */});
   }, []);
+  const saveDashWidgetPrefs = useCallback((order: DashWidgetKey[]) => {
+    queryClient.setQueryData<Record<string, unknown>>(["/api/widget-preferences"], old => ({ ...(old ?? {}), dashOrder: order }));
+    if (dashWidgetPrefsDebounce.current) clearTimeout(dashWidgetPrefsDebounce.current);
+    dashWidgetPrefsDebounce.current = setTimeout(() => postDashPrefs({ dashOrder: order }, true), 800);
+  }, [postDashPrefs]);
+
+  // ── Panel sizes (desktop grid), remembered on the account ─────────────────
+  // The panels also keep their own copy in this browser so the grid draws at the right size straight away;
+  // the account's copy wins once loaded, and an account with none yet takes the sizes this browser already has.
+  const verticalGroup = useRef<ImperativePanelGroupHandle>(null);
+  const topGroup = useRef<ImperativePanelGroupHandle>(null);
+  const bottomGroup = useRef<ImperativePanelGroupHandle>(null);
+  const sizesReady = useRef(false);
+  const lastSavedSizes = useRef<DashSizes | null>(null);
+  const sizesDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const currentSizes = () => readDashSizes({ vertical: verticalGroup.current?.getLayout(), top: topGroup.current?.getLayout(), bottom: bottomGroup.current?.getLayout() });
+  const saveSizes = useCallback((sizes: DashSizes, immediately = false) => {
+    lastSavedSizes.current = sizes;
+    queryClient.setQueryData<Record<string, unknown>>(["/api/widget-preferences"], old => ({ ...(old ?? {}), dashSizes: sizes }));
+    if (sizesDebounce.current) clearTimeout(sizesDebounce.current);
+    if (immediately) postDashPrefs({ dashSizes: sizes }, true);
+    else sizesDebounce.current = setTimeout(() => postDashPrefs({ dashSizes: sizes }, true), 800);
+  }, [postDashPrefs]);
+  const handleGridResized = () => {
+    if (!sizesReady.current) return;
+    const sizes = currentSizes();
+    if (sizes && !sameDashSizes(sizes, lastSavedSizes.current)) saveSizes(sizes);
+  };
+  useEffect(() => {
+    if (isMobile || !dashPrefsLoaded || !user) return;
+    const userId = (user as { id?: string }).id ?? "";
+    const frame = requestAnimationFrame(() => {
+      const saved = parseDashSizes(dashWidgetPrefs?.dashSizes);
+      const ownerKey = "pq-dash-sizes-owner";
+      const owner = localStorage.getItem(ownerKey);
+      if (saved) {
+        lastSavedSizes.current = saved;
+        if (!sameDashSizes(saved, currentSizes())) {
+          verticalGroup.current?.setLayout(saved.vertical);
+          topGroup.current?.setLayout(saved.top);
+          bottomGroup.current?.setLayout(saved.bottom);
+        }
+      } else if (!owner || owner === userId) {
+        const mine = currentSizes();
+        if (mine) saveSizes(mine, true);
+      } else {
+        // These sizes were left by another account on this browser; this account starts from the default.
+        lastSavedSizes.current = DEFAULT_DASH_SIZES;
+        verticalGroup.current?.setLayout(DEFAULT_DASH_SIZES.vertical);
+        topGroup.current?.setLayout(DEFAULT_DASH_SIZES.top);
+        bottomGroup.current?.setLayout(DEFAULT_DASH_SIZES.bottom);
+      }
+      try { localStorage.setItem(ownerKey, userId); } catch {}
+      sizesReady.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMobile, dashPrefsLoaded, user]);
+  // A resize made just before closing the tab is still saved.
+  useEffect(() => {
+    const flush = () => {
+      if (!sizesDebounce.current) return;
+      clearTimeout(sizesDebounce.current);
+      sizesDebounce.current = null;
+      if (lastSavedSizes.current) postDashPrefs({ dashSizes: lastSavedSizes.current }, true);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [postDashPrefs]);
 
   const handleDashDragStart = (e: React.DragEvent, idx: number) => {
     dashDragSrcIdx.current = idx;
@@ -1547,6 +1610,8 @@ export default function Dashboard() {
           /* Desktop: resizable module grid */
           <div className="min-h-[620px]" style={{ height: 'calc(100vh - 340px)' }}>
             <ResizablePanelGroup
+              ref={verticalGroup}
+              onLayout={handleGridResized}
               direction="vertical"
               autoSaveId="dashboard-grid-vertical"
               className="h-full rounded-lg"
@@ -1554,6 +1619,8 @@ export default function Dashboard() {
                   {/* Top Row */}
                   <ResizablePanel defaultSize={50} minSize={25}>
                     <ResizablePanelGroup
+                      ref={topGroup}
+                      onLayout={handleGridResized}
                       direction="horizontal"
                       autoSaveId="dashboard-grid-top"
                     >
@@ -1576,6 +1643,8 @@ export default function Dashboard() {
                   {/* Bottom Row */}
                   <ResizablePanel defaultSize={50} minSize={25}>
                     <ResizablePanelGroup
+                      ref={bottomGroup}
+                      onLayout={handleGridResized}
                       direction="horizontal"
                       autoSaveId="dashboard-grid-bottom"
                     >

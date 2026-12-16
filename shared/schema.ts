@@ -62,6 +62,7 @@ export const users = pgTable("users", {
     nwOrder?: string[];
     nwVisible?: Record<string, boolean>;
     dashOrder?: string[];
+    dashSizes?: { vertical: number[]; top: number[]; bottom: number[] };
     dashboardNickname?: string;
     navOrder?: string[];
   }>().default({}),
