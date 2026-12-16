@@ -324,3 +324,12 @@ test("the Overview button and the category tabs share a sticky header, so they s
   assert.ok(css.includes(".cc-sticky-head .cc-overview-button small, .cc-sticky-head .cc-category small { display:none; }"), "and made compact there");
   assert.ok(!/\.command-center[^{]*\{[^}]*overflow\s*:\s*(hidden|auto)/.test(css), "no scroll container above it that would stop it sticking");
 });
+
+test("ventures can be Primary, Secondary and Backup: they get the lane colours and order Protect, Resolve and Optionality had", () => {
+  const venture = (name: string, status: string) => ({ name, role: "Role", status, thesis: "T", pros: [], cons: [], actions: [], decision: "D" });
+  const html = render({ ...trimmed, businesses: [venture("GPR", "Backup"), venture("MailWisp", "Secondary"), venture("Apple", "Primary")] });
+  const lanes = Array.from(html.matchAll(/class="cc-lane tone-(\w+)"[^>]*><div class="cc-lane-head"><span>([^<]+)<\/span>/g), m => [m[2], m[1]]);
+  assert.deepEqual(lanes, [["Primary", "protect"], ["Secondary", "resolve"], ["Backup", "option"]], "Primary, then Secondary, then Backup, however they were listed");
+  const old = render({ ...trimmed, businesses: [venture("A", "Optionality"), venture("B", "Protect"), venture("C", "Resolve")] });
+  assert.deepEqual(Array.from(old.matchAll(/class="cc-lane tone-(\w+)"/g), m => m[1]), ["protect", "resolve", "option"], "the old words still work");
+});

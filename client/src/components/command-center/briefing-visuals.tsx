@@ -40,7 +40,8 @@ export function CountUp({ text }: { text: string }) {
   return <span ref={ref}><span aria-hidden="true">{parts.map((part, i) => (i % 2 ? step(part) : part))}</span><span className="cc-sr">{text}</span></span>;
 }
 
-const toneOf = (status: string) => /protect/i.test(status) ? "protect" : /resolve/i.test(status) ? "resolve" : /maintain/i.test(status) ? "maintain" : /option/i.test(status) ? "option" : "other";
+// Primary / Secondary / Backup carry the colours and order that Protect / Resolve / Optionality had.
+export const toneOf = (status: string) => /protect|primary/i.test(status) ? "protect" : /resolve|secondary/i.test(status) ? "resolve" : /maintain/i.test(status) ? "maintain" : /option|backup/i.test(status) ? "option" : "other";
 const toneRank = ["protect", "resolve", "maintain", "option", "other"];
 
 // Ventures grouped into lanes by the role/status the briefing gives each one.
