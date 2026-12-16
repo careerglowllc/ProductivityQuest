@@ -14,6 +14,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { moveWidget, resolveWidgetOrder } from "@/lib/dash-widget-order";
 import { parseDashSizes, readDashSizes, sameDashSizes } from "@/lib/dash-sizes";
+import { eventColor, eventsOnDay, eventTimeRange } from "@/lib/calendar-day";
+import { useDayCalendarEvents } from "@/hooks/use-day-calendar-events";
 import { queryClient } from "@/lib/queryClient";
 import { DEFAULT_DASH_SIZES, type DashSizes } from "@shared/dash-layout";
 import type { ImperativePanelGroupHandle } from "react-resizable-panels";
@@ -59,32 +61,19 @@ const skillIcons: Record<string, any> = {
 
 
 // Mini Today Calendar Widget Component
+// Reads the same cached month lists and the same day rules as the Calendar page, so the two always show the same events.
 function TodayCalendarWidget() {
   const isMobile = useIsMobile();
-  type CalendarEvent = {
-    id: string;
-    title: string;
-    start: string;
-    end: string;
-    description?: string;
-    source?: string;
-    calendarColor?: string;
-    calendarName?: string;
-    allDay?: boolean;
-  };
+  // Ticks each minute so the now line moves and the widget turns over to the new day at midnight.
+  const [tick, setTick] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const today = new Date(tick);
+  const { events: safeCalendarEvents } = useDayCalendarEvents(today);
+  const { allDay, timed } = eventsOnDay(safeCalendarEvents, today);
 
-  const today = new Date();
-  const year = today.getFullYear();
-  const month = today.getMonth();
-
-  const { data: calendarData } = useQuery<{ events: CalendarEvent[] }>({
-    queryKey: [`/api/google-calendar/events?year=${year}&month=${month}`],
-  });
-
-  // Ensure calendarEvents is always an array
-  const safeCalendarEvents = Array.isArray(calendarData?.events) ? calendarData.events : [];
-
-  
   // Time slots for today (full 24 hours to match main calendar)
   const timeSlots = Array.from({ length: 24 }, (_, i) => {
     const hour = i;
@@ -96,33 +85,10 @@ function TodayCalendarWidget() {
     };
   });
 
-  // Get events for a specific hour
-  const getEventsForHour = (hour: number) => {
-    // Ensure calendarEvents is an array before filtering
-    if (!Array.isArray(safeCalendarEvents)) {
-      return [];
-    }
-    return safeCalendarEvents.filter(event => {
-      const eventStart = new Date(event.start);
-      const eventHour = eventStart.getHours();
-      const isToday = eventStart.toDateString() === today.toDateString();
-      return isToday && eventHour === hour;
-    });
-  };
+  // Today's timed events that start in this hour, in start order.
+  const getEventsForHour = (hour: number) => timed.filter(event => new Date(event.start).getHours() === hour);
 
-  // Get event styling
-  const getEventStyle = (event: CalendarEvent) => {
-    if (event.calendarColor) {
-      return {
-        backgroundColor: event.calendarColor,
-        borderColor: event.calendarColor,
-        color: '#ffffff'
-      };
-    }
-    return { className: 'bg-purple-600/40 border-purple-500' };
-  };
-
-  const now = new Date();
+  const now = today;
   const currentHour = now.getHours();
   const currentMinute = now.getMinutes();
   
@@ -162,8 +128,18 @@ function TodayCalendarWidget() {
       />
       <div className="min-h-0 flex-1 overflow-hidden p-3">
         <div ref={scrollContainerRef} className="h-full overflow-auto">
-          {safeCalendarEvents.length === 0 && (
+          {allDay.length === 0 && timed.length === 0 && (
             <p className="px-1 py-6 text-center text-xs text-[var(--dash-muted)]">No events scheduled today.</p>
+          )}
+          {allDay.length > 0 && (
+            <div className="mb-2 grid grid-cols-[52px_1fr] gap-2 sm:grid-cols-[60px_1fr]" data-testid="dash-all-day">
+              <div className="dash-mono pr-2 pt-1 text-right text-[var(--dash-muted-2)]">All day</div>
+              <div className="flex flex-wrap gap-1">
+                {allDay.map((event) => (
+                  <span key={event.id} className={`max-w-full truncate rounded px-1.5 py-0.5 text-[11px] font-medium text-white ${event.completed ? "line-through opacity-60" : ""}`} style={{ backgroundColor: eventColor(event) }}>{event.title}</span>
+                ))}
+              </div>
+            </div>
           )}
           <div className="space-y-px">
             {timeSlots.map(({ hour, label }) => {
@@ -192,22 +168,17 @@ function TodayCalendarWidget() {
                       </div>
                     )}
                     
-                    {hourEvents.map((event, idx) => {
-                      const eventStyle = getEventStyle(event);
+                    {hourEvents.map((event) => {
+                      const color = eventColor(event);
                       return (
                         <div
-                          key={idx}
-                          className={`mb-1 rounded border p-1.5 text-xs ${eventStyle.className || ''}`}
-                          style={eventStyle.backgroundColor ? { 
-                            backgroundColor: eventStyle.backgroundColor,
-                            borderColor: eventStyle.borderColor,
-                            color: eventStyle.color
-                          } : undefined}
+                          key={event.id}
+                          data-testid="dash-schedule-event"
+                          className={`mb-1 rounded border p-1.5 text-xs ${event.completed ? "opacity-60" : ""}`}
+                          style={{ backgroundColor: color, borderColor: color, color: '#ffffff' }}
                         >
-                          <div className="break-words text-[11px] font-medium">{event.title}</div>
-                          {event.calendarName && (
-                            <div className="truncate text-[9px] opacity-70">{event.calendarName}</div>
-                          )}
+                          <div className={`break-words text-[11px] font-medium ${event.completed ? "line-through" : ""}`}>{event.title}</div>
+                          <div className="truncate text-[9px] opacity-80">{eventTimeRange(event)}{event.calendarName ? ` · ${event.calendarName}` : ""}</div>
                         </div>
                       );
                     })}

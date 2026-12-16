@@ -41,6 +41,7 @@ import { RemindersStrip } from "@/components/reminders-strip";
 import { TaskDetailModal } from "@/components/task-detail-modal";
 import { questTypeLabel } from "@shared/quest-type";
 import { reminderShowsToday, sortReminders } from "@shared/quest-schedule";
+import { calendarEventsFreshness, calendarEventsKey, eventColor, eventsStartingOn, mergeEventLists, sameDay } from "@/lib/calendar-day";
 
 // ─── Types ──────────────────────────────────────────────────────────────
 
@@ -99,10 +100,6 @@ const DAY_NAMES_NARROW = ["S", "M", "T", "W", "T", "F", "S"];
 
 // ─── Helpers ────────────────────────────────────────────────────────────
 
-function sameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
 function formatHour(h: number): string {
   if (h === 0) return "12 AM";
   if (h < 12) return `${h} AM`;
@@ -143,19 +140,6 @@ function snap(m: number): number {
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
-}
-
-function eventColor(ev: CalendarEvent): string {
-  if (ev.calendarColor) return ev.calendarColor;
-  if (ev.completed) return "#6b7280";
-  switch (ev.importance) {
-    case "Pareto": case "High": return "#ef4444";
-    case "Med-High": return "#f97316";
-    case "Medium": return "#eab308";
-    case "Med-Low": return "#3b82f6";
-    case "Low": return "#22c55e";
-    default: return "#a855f7";
-  }
 }
 
 function isDraggable(ev: CalendarEvent): boolean {
@@ -237,7 +221,7 @@ function layoutEvents(events: CalendarEvent[]): Map<string, { col: number; total
 }
 
 function getEventsForDate(events: CalendarEvent[], date: Date): CalendarEvent[] {
-  return events.filter((ev) => sameDay(new Date(ev.start), date));
+  return eventsStartingOn(events, date);
 }
 
 // ─── Main Component ─────────────────────────────────────────────────────
@@ -309,8 +293,8 @@ export default function CalendarPage() {
   }, [tasks]);
 
   const { data: calendarData, isLoading } = useQuery<{ events: CalendarEvent[]; stats?: any }>({
-    queryKey: [`/api/google-calendar/events?year=${year}&month=${month}`],
-    refetchOnWindowFocus: false,
+    queryKey: calendarEventsKey(year, month),
+    ...calendarEventsFreshness,
   });
   const events = calendarData?.events || [];
 
@@ -320,21 +304,15 @@ export default function CalendarPage() {
   const nextYear = month === 11 ? year + 1 : year;
 
   const { data: prevData } = useQuery<{ events: CalendarEvent[] }>({
-    queryKey: [`/api/google-calendar/events?year=${prevYear}&month=${prevMonth}`],
-    enabled: view !== "month", refetchOnWindowFocus: false,
+    queryKey: calendarEventsKey(prevYear, prevMonth),
+    enabled: view !== "month", ...calendarEventsFreshness,
   });
   const { data: nextData } = useQuery<{ events: CalendarEvent[] }>({
-    queryKey: [`/api/google-calendar/events?year=${nextYear}&month=${nextMonth}`],
-    enabled: view !== "month", refetchOnWindowFocus: false,
+    queryKey: calendarEventsKey(nextYear, nextMonth),
+    enabled: view !== "month", ...calendarEventsFreshness,
   });
 
-  const allEvents = useMemo(() => {
-    const merged = [...events];
-    if (prevData?.events) merged.push(...prevData.events);
-    if (nextData?.events) merged.push(...nextData.events);
-    const seen = new Set<string>();
-    return merged.filter((e) => { if (seen.has(e.id)) return false; seen.add(e.id); return true; });
-  }, [events, prevData, nextData]);
+  const allEvents = useMemo(() => mergeEventLists([events, prevData?.events, nextData?.events]), [events, prevData, nextData]);
 
   // ── Mutations ──
   // Delayed invalidation — let optimistic UI settle before refetching from server

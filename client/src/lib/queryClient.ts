@@ -79,6 +79,19 @@ export function invalidateCalendarEvents(qc: QueryClient) {
   });
 }
 
+/**
+ * Changing a quest can move or remove its calendar event (completing it, rescheduling, a due date rolling over), and many
+ * places change quests. Whenever the quests are refreshed, the calendar's event lists are too, so the Calendar page and
+ * the dashboard's Today's schedule never keep showing what a quest used to be.
+ */
+export function syncCalendarWithTasks(qc: QueryClient) {
+  return qc.getQueryCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "invalidate" && event.query.queryKey[0] === "/api/tasks") {
+      invalidateCalendarEvents(qc);
+    }
+  });
+}
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -93,3 +106,5 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+syncCalendarWithTasks(queryClient);
