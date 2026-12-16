@@ -16,7 +16,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { moveWidget, resolveWidgetOrder } from "@/lib/dash-widget-order";
 import { parseDashSizes, readDashSizes, sameDashSizes } from "@/lib/dash-sizes";
-import { eventColor, eventsOnDay, eventTimeRange } from "@/lib/calendar-day";
+import { eventColor, eventsOnDay, eventTimeRange, overlapColumns } from "@/lib/calendar-day";
 import { useDayCalendarEvents } from "@/hooks/use-day-calendar-events";
 import { queryClient } from "@/lib/queryClient";
 import { DEFAULT_DASH_SIZES, type DashSizes } from "@shared/dash-layout";
@@ -47,6 +47,9 @@ import "./dashboard-constellation.css";
 // The Top priority tasks widget lists up to TOP_TASKS_MAX, as many as its height fits and never fewer than TOP_TASKS_MIN.
 const TOP_TASKS_MAX = 12;
 const TOP_TASKS_MIN = 3;
+// Today's schedule is drawn at this scale; a short event is still drawn tall enough to read.
+const SCHEDULE_PX_PER_MIN = 1;
+const SCHEDULE_MIN_EVENT_PX = 20;
 
 // Default skill icon mapping for backward compatibility
 const skillIcons: Record<string, any> = {
@@ -91,32 +94,23 @@ function TodayCalendarWidget() {
     };
   });
 
-  // Today's timed events that start in this hour, in start order.
-  const getEventsForHour = (hour: number) => timed.filter(event => new Date(event.start).getHours() === hour);
+  // One pixel per minute; events overlapping in time sit side by side, as on the Calendar page.
+  const minuteOf = (iso: string) => { const d = new Date(iso); return d.getHours() * 60 + d.getMinutes(); };
+  const columns = overlapColumns(timed, SCHEDULE_MIN_EVENT_PX / SCHEDULE_PX_PER_MIN);
 
   const now = today;
   const currentHour = now.getHours();
   const currentMinute = now.getMinutes();
   
-  // Ref for scrollable container
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   
-  // Auto-scroll to current time on mount
+  // Auto-scroll to the current hour on mount
   useEffect(() => {
     if (scrollContainerRef.current && currentHour >= 6 && currentHour <= 23) {
-      // Scroll with a small delay to ensure render is complete
       setTimeout(() => {
-        const currentHourElement = document.getElementById(`hour-${currentHour}`);
-        if (currentHourElement && scrollContainerRef.current) {
-          const containerTop = scrollContainerRef.current.offsetTop;
-          const elementTop = currentHourElement.offsetTop;
-          const scrollPosition = elementTop - containerTop;
-          
-          scrollContainerRef.current.scrollTo({
-            top: scrollPosition,
-            behavior: 'smooth'
-          });
-        }
+        if (!scrollContainerRef.current || !gridRef.current) return;
+        scrollContainerRef.current.scrollTo({ top: gridRef.current.offsetTop + currentHour * 60 * SCHEDULE_PX_PER_MIN, behavior: 'smooth' });
       }, 100);
     }
   }, [currentHour]);
@@ -133,7 +127,7 @@ function TodayCalendarWidget() {
         linkLabel="Full calendar"
       />
       <div className="min-h-0 flex-1 overflow-hidden p-3">
-        <div ref={scrollContainerRef} className="h-full overflow-auto">
+        <div ref={scrollContainerRef} className="relative h-full overflow-auto">
           {allDay.length === 0 && timed.length === 0 && (
             <p className="px-1 py-6 text-center text-xs text-[var(--dash-muted)]">No events scheduled today.</p>
           )}
@@ -147,51 +141,46 @@ function TodayCalendarWidget() {
               </div>
             </div>
           )}
-          <div className="space-y-px">
-            {timeSlots.map(({ hour, label }) => {
-              const hourEvents = getEventsForHour(hour);
-              const showTimeIndicator = hour === currentHour;
-              const timeIndicatorPosition = (currentMinute / 60) * 100;
-              
-              return (
-                <div 
-                  key={hour} 
-                  id={`hour-${hour}`}
-                  className="grid min-h-[40px] grid-cols-[52px_1fr] gap-2 sm:grid-cols-[60px_1fr]"
-                >
-                  <div className="dash-mono pr-2 pt-1.5 text-right text-[var(--dash-muted-2)]">
-                    {label}
+          <div ref={gridRef} className="grid grid-cols-[52px_1fr] gap-2 sm:grid-cols-[60px_1fr]" data-testid="dash-schedule-grid">
+            <div className="relative" style={{ height: 24 * 60 * SCHEDULE_PX_PER_MIN }} aria-hidden="true">
+              {timeSlots.map(({ hour, label }) => (
+                <div key={hour} className="dash-mono absolute right-0 pr-2 text-right text-[var(--dash-muted-2)]" style={{ top: hour * 60 * SCHEDULE_PX_PER_MIN + 2 }}>{label}</div>
+              ))}
+            </div>
+            <div className="relative overflow-hidden rounded bg-[var(--dash-surface-2)]" style={{ height: 24 * 60 * SCHEDULE_PX_PER_MIN }}>
+              {timeSlots.map(({ hour }) => (
+                <div key={hour} id={`hour-${hour}`} className="absolute left-0 right-0 border-t border-[var(--dash-line)]" style={{ top: hour * 60 * SCHEDULE_PX_PER_MIN }} />
+              ))}
+              {timed.map((event) => {
+                const color = eventColor(event);
+                const start = minuteOf(event.start);
+                const minutes = Math.max(0, (new Date(event.end).getTime() - new Date(event.start).getTime()) / 60_000);
+                const height = Math.max(SCHEDULE_MIN_EVENT_PX, Math.min(minutes, 24 * 60 - start) * SCHEDULE_PX_PER_MIN - 2);
+                const { col, cols } = columns.get(event.id) ?? { col: 0, cols: 1 };
+                const time = `${eventTimeRange(event)}${event.calendarName ? ` · ${event.calendarName}` : ""}`;
+                return (
+                  <div
+                    key={event.id}
+                    data-testid="dash-schedule-event"
+                    title={`${event.title}\n${time}`}
+                    className={`absolute overflow-hidden rounded border px-1.5 ${height < 34 ? "py-0.5" : "py-1"} text-xs ${event.completed ? "opacity-60" : ""}`}
+                    style={{ top: start * SCHEDULE_PX_PER_MIN + 1, height, left: `calc(${(col / cols) * 100}% + 3px)`, width: `calc(${100 / cols}% - 6px)`, backgroundColor: color, borderColor: color, color: '#ffffff' }}
+                  >
+                    {height < 34 ? (
+                      // Too short for two lines: the title, then the time on the same line.
+                      <div className={`truncate text-[11px] font-medium leading-tight ${event.completed ? "line-through" : ""}`}>{event.title}<span className="ml-1.5 text-[9px] font-normal opacity-80">{eventTimeRange(event)}</span></div>
+                    ) : <>
+                      <div className={`text-[11px] font-medium leading-tight ${cols > 1 ? "truncate" : "break-words"} ${event.completed ? "line-through" : ""}`}>{event.title}</div>
+                      <div className="truncate text-[9px] leading-tight opacity-80">{time}</div>
+                    </>}
                   </div>
-                  <div className="relative rounded bg-[var(--dash-surface-2)] p-1">
-                    {/* Current Time Indicator */}
-                    {showTimeIndicator && (
-                      <div 
-                        className="absolute left-0 right-0 z-20 flex items-center"
-                        style={{ top: `${timeIndicatorPosition}%` }}
-                      >
-                        <div className="-ml-1 h-1.5 w-1.5 rounded-full bg-[var(--dash-coral)]"></div>
-                        <div className="h-0.5 flex-1 bg-[var(--dash-coral)]"></div>
-                      </div>
-                    )}
-                    
-                    {hourEvents.map((event) => {
-                      const color = eventColor(event);
-                      return (
-                        <div
-                          key={event.id}
-                          data-testid="dash-schedule-event"
-                          className={`mb-1 rounded border p-1.5 text-xs ${event.completed ? "opacity-60" : ""}`}
-                          style={{ backgroundColor: color, borderColor: color, color: '#ffffff' }}
-                        >
-                          <div className={`break-words text-[11px] font-medium ${event.completed ? "line-through" : ""}`}>{event.title}</div>
-                          <div className="truncate text-[9px] opacity-80">{eventTimeRange(event)}{event.calendarName ? ` · ${event.calendarName}` : ""}</div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+              <div className="pointer-events-none absolute left-0 right-0 z-20 flex items-center" style={{ top: (currentHour * 60 + currentMinute) * SCHEDULE_PX_PER_MIN }} data-testid="dash-schedule-now">
+                <div className="-ml-1 h-1.5 w-1.5 rounded-full bg-[var(--dash-coral)]"></div>
+                <div className="h-0.5 flex-1 bg-[var(--dash-coral)]"></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>

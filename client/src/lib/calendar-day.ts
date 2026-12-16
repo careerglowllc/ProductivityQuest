@@ -59,6 +59,36 @@ export function eventsOnDay<T extends DayEvent>(events: readonly T[], day: Date)
   return { allDay: onDay.filter(event => event.allDay), timed };
 }
 
+/**
+ * Side-by-side placement for timed events that overlap: each gets a column, and every event in a run of overlapping
+ * events shares that run's column count. An event counts as at least `minMinutes` long, since it is drawn that tall.
+ */
+export function overlapColumns<T extends Pick<DayEvent, "id" | "start" | "end">>(events: readonly T[], minMinutes = 0): Map<string, { col: number; cols: number }> {
+  const span = (event: T) => {
+    const start = new Date(event.start).getTime();
+    return { start, end: Math.max(new Date(event.end).getTime(), start + Math.max(minMinutes, 1) * 60_000) };
+  };
+  const sorted = [...events].sort((a, b) => span(a).start - span(b).start || span(b).end - span(a).end);
+  const placed = new Map<string, { col: number; cols: number }>();
+  let run: Array<{ id: string; col: number }> = [];
+  let columnEnds: number[] = [];
+  let runEnd = -Infinity;
+  const closeRun = () => {
+    for (const { id, col } of run) placed.set(id, { col, cols: columnEnds.length });
+    run = []; columnEnds = [];
+  };
+  for (const event of sorted) {
+    const { start, end } = span(event);
+    if (start >= runEnd) closeRun();
+    let col = columnEnds.findIndex(columnEnd => columnEnd <= start);
+    if (col === -1) { col = columnEnds.length; columnEnds.push(end); } else columnEnds[col] = end;
+    run.push({ id: event.id, col });
+    runEnd = Math.max(runEnd, end);
+  }
+  closeRun();
+  return placed;
+}
+
 export function eventColor(event: Pick<DayEvent, "calendarColor" | "completed" | "importance">): string {
   if (event.calendarColor) return event.calendarColor;
   if (event.completed) return "#6b7280";

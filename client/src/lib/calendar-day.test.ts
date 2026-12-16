@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { QueryClient } from "@tanstack/react-query";
-import { calendarEventsFreshness, calendarEventsKey, eventColor, eventTimeRange, eventsOnDay, eventsStartingOn, mergeEventLists, monthsAround, sameDay, type DayEvent } from "./calendar-day";
+import { calendarEventsFreshness, calendarEventsKey, eventColor, eventTimeRange, eventsOnDay, eventsStartingOn, mergeEventLists, monthsAround, overlapColumns, sameDay, type DayEvent } from "./calendar-day";
 import { invalidateCalendarEvents, syncCalendarWithTasks } from "./queryClient";
 
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
@@ -92,4 +92,37 @@ test("refreshing the quests refreshes the calendar's events too, so neither view
   invalidateCalendarEvents(other);
   assert.equal(other.getQueryState(calendarEventsKey(2026, 11))?.isInvalidated, true);
   assert.ok(read("./queryClient.ts").trimEnd().endsWith("syncCalendarWithTasks(queryClient);"), "the app's client has it on");
+});
+
+test("overlapping events sit side by side: three at once get three columns, and the next free event is full width again", () => {
+  const events = [
+    ev("ramp", at(2026, 12, 16, 14), at(2026, 12, 16, 15)),
+    ev("lift", at(2026, 12, 16, 14, 55), at(2026, 12, 16, 15, 55)),
+    ev("tamir", at(2026, 12, 16, 15), at(2026, 12, 16, 16)),
+    ev("gsm", at(2026, 12, 16, 15), at(2026, 12, 16, 15, 30)),
+    ev("weekly", at(2026, 12, 16, 16, 5), at(2026, 12, 16, 17, 5)),
+  ];
+  const placed = overlapColumns(events);
+  assert.deepEqual(placed.get("ramp"), { col: 0, cols: 3 });
+  assert.deepEqual(placed.get("lift"), { col: 1, cols: 3 });
+  assert.deepEqual(placed.get("tamir"), { col: 0, cols: 3 }, "takes the column the 2 PM meeting just freed");
+  assert.deepEqual(placed.get("gsm"), { col: 2, cols: 3 });
+  assert.deepEqual(placed.get("weekly"), { col: 0, cols: 1 }, "nothing else at that time");
+});
+
+test("an event ending as another starts does not overlap it, unless it is drawn taller than it lasts", () => {
+  const back = [ev("a", at(2026, 12, 16, 18, 55), at(2026, 12, 16, 19, 15)), ev("b", at(2026, 12, 16, 19, 15), at(2026, 12, 16, 20))];
+  assert.deepEqual([overlapColumns(back).get("a"), overlapColumns(back).get("b")], [{ col: 0, cols: 1 }, { col: 0, cols: 1 }]);
+  const blip = [ev("x", at(2026, 12, 16, 9), at(2026, 12, 16, 9)), ev("y", at(2026, 12, 16, 9, 10), at(2026, 12, 16, 10))];
+  assert.equal(overlapColumns(blip).get("y")!.cols, 1, "a zero-length event counts as a minute");
+  assert.equal(overlapColumns(blip, 20).get("y")!.cols, 2, "but as 20 minutes when it is drawn 20 minutes tall");
+});
+
+test("the dashboard's schedule draws events on a time grid, overlapping ones in columns across the widget", () => {
+  const dash = read("../pages/dashboard.tsx");
+  assert.ok(dash.includes("const columns = overlapColumns(timed, SCHEDULE_MIN_EVENT_PX / SCHEDULE_PX_PER_MIN);"));
+  assert.ok(dash.includes("left: `calc(${(col / cols) * 100}% + 3px)`, width: `calc(${100 / cols}% - 6px)`"), "side by side");
+  assert.ok(dash.includes("top: start * SCHEDULE_PX_PER_MIN + 1, height"), "placed and sized by time");
+  assert.ok(dash.includes("title={`${event.title}\\n${time}`}"), "a narrow, cut title is still readable on hover");
+  assert.ok(!dash.includes("getEventsForHour"), "no longer stacked line by line under the hour it starts in");
 });
