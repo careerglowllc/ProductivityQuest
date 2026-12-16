@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { animate, motion, useInView, useReducedMotion } from "framer-motion";
+import { animate, motion, useInView } from "framer-motion";
 import { ArrowRight, Target, X } from "lucide-react";
 import type { BusinessBranch } from "@shared/command-center";
+import { useStill } from "./still";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -13,7 +14,7 @@ export function scrollToId(id: string, reduced: boolean | null) {
 
 // Fades and lifts into place the first time it scrolls into view.
 export function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   return <motion.div className={className} initial={reduced ? false : { opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.5, delay, ease: EASE }}>{children}</motion.div>;
 }
@@ -22,7 +23,7 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
 export function CountUp({ text }: { text: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: "-40px" });
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const [progress, setProgress] = useState(0);
   useEffect(() => {
     if (reduced) { setProgress(1); return; }
@@ -46,7 +47,7 @@ const toneRank = ["protect", "resolve", "maintain", "option", "other"];
 
 // Ventures grouped into lanes by the role/status the briefing gives each one.
 export function PortfolioBoard({ businesses }: { businesses: BusinessBranch[] }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const lanes = new Map<string, BusinessBranch[]>();
   businesses.forEach(b => lanes.set(b.status, [...(lanes.get(b.status) ?? []), b]));
   const ordered = Array.from(lanes.entries()).sort(([a], [b]) => toneRank.indexOf(toneOf(a)) - toneRank.indexOf(toneOf(b)));
@@ -65,7 +66,7 @@ export function PortfolioBoard({ businesses }: { businesses: BusinessBranch[] })
 
 // Stage bars that narrow down the page. The taper is decoration only: it carries no conversion data.
 export function FunnelGraphic({ stages }: { stages: string[] }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const last = Math.max(stages.length - 1, 1);
   return <div>
     <ol className="cc-funnel" aria-label="Conversion pathway, first stage to last">
@@ -82,7 +83,7 @@ export function FunnelGraphic({ stages }: { stages: string[] }) {
 
 // A rising staircase: rung 1 at the bottom left, the last rung at the top right.
 export function CapitalLadder({ steps }: { steps: string[] }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const last = Math.max(steps.length - 1, 1);
   return <div>
     <ol className="cc-ladder" aria-label="Capital ladder, first rung first">
@@ -99,7 +100,7 @@ export function CapitalLadder({ steps }: { steps: string[] }) {
 
 // Numbered nodes on a ring with animated arrows between them, and a marker that keeps circling.
 export function LoopDiagram({ steps }: { steps: string[] }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const n = steps.length;
   if (n < 2) return null;
   const C = 160, R = 108, NR = 17, gap = (NR + 6) / R;
@@ -150,7 +151,7 @@ export function ConceptGrid({ concepts, avoid }: { concepts: string[]; avoid: st
 }
 
 export function SuccessChecks({ items }: { items: string[] }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   return <ul className="cc-success">{items.map((text, i) => <motion.li key={i} initial={reduced ? false : { opacity: 0, x: -10 }} whileInView={{ opacity: 1, x: 0 }}
     viewport={{ once: true, margin: "-30px" }} transition={{ duration: 0.4, delay: i * 0.08, ease: EASE }}>
     <svg viewBox="0 0 24 24" className="cc-check" aria-hidden="true"><circle cx="12" cy="12" r="10.5" />

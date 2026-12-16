@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useStill } from "./still";
 import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, GripVertical, Pencil, Trash2 } from "lucide-react";
 import type { CommandEntry } from "@shared/command-center";
 import { blockSpans, moveBlock, resolveBlockOrder, sameOrder } from "@/lib/command-block-order";
@@ -11,7 +11,7 @@ import { scrollToId } from "./briefing-visuals";
 // a moment after the last change.
 export type BoardView = { layout: string[]; collapsed: string[] };
 export function EntryBoard({ entry, onEdit, onRemoveSection, onLayoutChange }: { entry: CommandEntry; onEdit: () => void; onRemoveSection?: (blockId: string, label: string) => void; onLayoutChange?: (id: string, view: BoardView) => void }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const blocks = entryBlocks(entry, onEdit, reduced).filter(block => !entry.recycledSections?.includes(block.id));
   const defaults = blocks.map(block => block.id);
   const [saved, setSaved] = useState<string[] | undefined>(entry.layout);

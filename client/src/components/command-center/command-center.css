@@ -285,10 +285,16 @@
 @media (max-width:1000px) { .cc-board-grid { grid-template-columns:1fr; } .cc-block-half > .cc-panel { height:auto; } }
 @media (max-width:600px) { .cc-metrics { grid-template-columns:1fr; } }
 /* Export menu (rendered in a portal, so it carries the cc-dialog colors) */
-.cc-export-menu { min-width:250px; padding:6px; border:1px solid var(--cc-line); border-radius:6px; }
+.cc-export-menu { min-width:280px; max-width:320px; padding:6px; border:1px solid var(--cc-line); border-radius:6px; }
 .cc-export-menu [role="menuitem"] { align-items:flex-start; padding:9px 10px; border-radius:4px; color:var(--cc-ink); cursor:pointer; }
 .cc-export-menu [role="menuitem"][data-highlighted] { background:var(--cc-soft); color:var(--cc-ink); }
 .cc-export-menu [role="menuitem"][data-disabled] { opacity:.5; cursor:not-allowed; }
 .cc-export-menu b { display:block; font-size:12px; font-weight:600; }
 .cc-export-menu small { display:block; margin-top:2px; font-size:10.5px; line-height:1.5; color:var(--cc-muted); }
 .cc-export-menu [role="separator"] { background:var(--cc-line); }
+.cc-export-menu .cc-kicker { padding:6px 10px 2px; font:500 9px 'IBM Plex Mono',monospace; }
+/* PDF drawing: an off-screen copy of an entry with no controls and nothing moving. */
+.command-center.cc-pdf { min-height:0; padding:0; }
+.cc-pdf .cc-jump, .cc-pdf .cc-board-bar, .cc-pdf .cc-block-tools, .cc-pdf .cc-progress, .cc-pdf .cc-allocation .cc-link, .cc-pdf #cc-attention > .cc-button, .cc-pdf .cc-overview > .cc-button { display:none !important; }
+.cc-pdf .cc-block .cc-section-heading { padding-right:0; }
+.cc-pdf *, .cc-pdf *::before, .cc-pdf *::after { animation:none !important; transition:none !important; }

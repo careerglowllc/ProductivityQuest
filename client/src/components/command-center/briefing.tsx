@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Activity, ArrowRight, CheckCheck, Compass, GitBranch, Layers3, Lightbulb, Pencil, Repeat2, ScrollText, ShieldCheck, Users, Workflow } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
+import { motion, useScroll, useSpring } from "framer-motion";
+import { useStill } from "./still";
 import type { CommandEntry } from "@shared/command-center";
 import {
   CapitalLadder, ConceptGrid, CountUp, DiagnosticFlow, FunnelGraphic, LoopDiagram, PortfolioBoard,
@@ -21,7 +22,7 @@ function Flow({ items }: { items: string[] }) {
 }
 
 export function AttentionAllocation({ entry, onEdit }: { entry: CommandEntry; onEdit: () => void }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const illustrative = !!entry.briefing && entry.allocation.length === 2 && entry.allocation[0].value === 80 && entry.allocation[1].value === 20;
   return <Section title="Attention allocation" number="PARETO" icon={<Compass />} id="cc-attention">
     <p className="cc-kicker">{illustrative ? "Proposed · illustrative 80/20 model" : "Entry’s attention plan"}</p>
@@ -44,7 +45,7 @@ export function AttentionAllocation({ entry, onEdit }: { entry: CommandEntry; on
 
 // The same plan, small: a donut beside its legend, shown under the venture lanes.
 export function AllocationSummary({ entry, onEdit }: { entry: CommandEntry; onEdit: () => void }) {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const illustrative = entry.allocation.length === 2 && entry.allocation[0].value === 80 && entry.allocation[1].value === 20;
   return <div className="cc-allocation">
     <div className="cc-chart" role="img" aria-label={`Attention allocation: ${entry.allocation.map(a => `${a.name}: ${a.value}%`).join(", ")}`}>
@@ -64,7 +65,7 @@ export function AllocationSummary({ entry, onEdit }: { entry: CommandEntry; onEd
 }
 
 export function ReadingProgress() {
-  const reduced = useReducedMotion();
+  const reduced = useStill();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.4 });
   if (reduced) return null;
