@@ -13,7 +13,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   HeartHandshake, Plus, Pencil, Trash2, X, Check, Heart, Waves, Sparkle,
-  Undo2, Redo2, Download, Search, Paperclip, ArrowRightLeft,
+  Undo2, Redo2, Download, Search, Paperclip, ArrowRightLeft, ArrowLeft,
 } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { subscribeUserDataRefresh } from "@/lib/synced-storage";
@@ -23,7 +23,9 @@ import { AttachmentArea } from "@/components/attachment-area";
 import type { QuestAttachment } from "@/lib/attachments";
 import { rowsToCSV, downloadCSV, type CSVExport } from "@/lib/csv-export";
 import { useSwipeDownToClose } from "@/hooks/use-swipe-down-to-close";
-import { JournalShell, JournalBackLink, JournalHero, RelatedJournalNav } from "@/components/journal-ui";
+import { Link } from "wouter";
+import { RelatedJournalNav } from "@/components/journal-ui";
+import "@/components/command-center/command-center.css";
 import { GlewDoneToday } from "@/components/glew-done-today";
 
 // "journal-" prefix so this rides the existing localStorage → server sync (see synced-storage.ts).
@@ -44,11 +46,11 @@ type GlewEntry = {
 
 // Colors/icons match the Life OS reference: blue for Lessons, ochre for Gratitudes,
 // sage for Wins, terracotta for Exciteds. Category meaning is always also a label, never color-only.
-const CATEGORY_META: Record<GlewCategory, { label: string; icon: typeof Heart; color: string; prompt: string; placeholder: string; description: string }> = {
-  sadnesses: { label: "Lessons", icon: Waves, color: "#768fc0", prompt: "What is weighing on you today?", placeholder: "Something that's weighing on you…", description: "Mistakes made or ways you didn't live up to what you wanted — what's the lesson, and what actionable advice will you take from this going forward?" },
-  gratitudes: { label: "Gratitudes", icon: Heart, color: "#c28b43", prompt: "What are you grateful for today?", placeholder: "Something you're grateful for…", description: "Self-explanatory — things you're grateful for." },
-  wins: { label: "Wins", icon: Check, color: "#5d9279", prompt: "What went well today?", placeholder: "Something that went well…", description: "Things that went well, that you're proud of, or that you did." },
-  exciteds: { label: "Exciteds", icon: Sparkle, color: "#b77463", prompt: "What are you looking forward to?", placeholder: "Something you're excited about…", description: "What are you excited for — tomorrow, the future, things like that?" },
+const CATEGORY_META: Record<GlewCategory, { label: string; tag: string; icon: typeof Heart; color: string; prompt: string; placeholder: string; description: string }> = {
+  sadnesses: { label: "Lessons", tag: "01 / LEARN", icon: Waves, color: "#768fc0", prompt: "What is weighing on you today?", placeholder: "Something that's weighing on you…", description: "Mistakes made or ways you didn't live up to what you wanted — what's the lesson, and what actionable advice will you take from this going forward?" },
+  gratitudes: { label: "Gratitudes", tag: "02 / THANKS", icon: Heart, color: "#c28b43", prompt: "What are you grateful for today?", placeholder: "Something you're grateful for…", description: "Self-explanatory — things you're grateful for." },
+  wins: { label: "Wins", tag: "03 / PROUD", icon: Check, color: "#5d9279", prompt: "What went well today?", placeholder: "Something that went well…", description: "Things that went well, that you're proud of, or that you did." },
+  exciteds: { label: "Exciteds", tag: "04 / AHEAD", icon: Sparkle, color: "#b77463", prompt: "What are you looking forward to?", placeholder: "Something you're excited about…", description: "What are you excited for — tomorrow, the future, things like that?" },
 };
 const CATEGORY_ORDER: GlewCategory[] = ["sadnesses", "gratitudes", "wins", "exciteds"];
 
@@ -68,6 +70,11 @@ function fmtDateFull(dateStr: string) {
   const [y, m, d] = dateStr.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
   return dt.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+}
+
+function fmtDateLong(dateStr: string) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 }
 
 function fmtTime(iso: string) {
@@ -139,24 +146,24 @@ function GlewCategoryPicker({
             type="button"
             title={title || "Recategorize reflection"}
             aria-label={title || `Recategorize reflection (currently ${meta.label})`}
-            className="dash-focus rounded-md p-1.5 text-[var(--jrnl-muted)] hover:bg-[var(--jrnl-sage-soft)] hover:text-[var(--jrnl-sage-deep)]"
+            className="cc-glew-tool"
           >
-            <ArrowRightLeft aria-hidden className="h-3.5 w-3.5" />
+            <ArrowRightLeft aria-hidden size={14} />
           </button>
         ) : (
           <button
             type="button"
             title={`Category: ${meta.label}`}
             aria-label={`Category: ${meta.label}. Click to change.`}
-            className={`dash-focus flex shrink-0 items-center justify-center rounded-lg border border-[var(--jrnl-line)] bg-[var(--jrnl-paper-2)] transition-colors hover:border-current ${size === "sm" ? "h-7 w-7" : "h-11 w-11"}`}
+            className={`cc-glew-cat ${size === "sm" ? "sm" : ""}`}
             style={{ color: meta.color }}
           >
-            <Icon aria-hidden className={size === "sm" ? "h-3.5 w-3.5" : "h-5 w-5"} />
+            <Icon aria-hidden size={size === "sm" ? 14 : 20} />
           </button>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[210px] border-[var(--jrnl-line)] bg-[var(--jrnl-paper)] p-1.5">
-        <div className="grid gap-0.5" role="listbox" aria-label="Reflection category">
+      <PopoverContent align="start" className="cc-dialog cc-glew-menu w-[210px] p-1.5">
+        <div role="listbox" aria-label="Reflection category">
           {CATEGORY_ORDER.map((cat) => {
             const m = CATEGORY_META[cat];
             const CatIcon = m.icon;
@@ -168,11 +175,9 @@ function GlewCategoryPicker({
                 role="option"
                 aria-selected={active}
                 onClick={() => { onChange(cat); setOpen(false); }}
-                className={`flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors ${
-                  active ? "bg-[var(--jrnl-paper-2)] font-semibold text-[var(--jrnl-ink)]" : "text-[var(--jrnl-muted)] hover:bg-[var(--jrnl-paper-2)] hover:text-[var(--jrnl-ink)]"
-                }`}
+                className={`cc-glew-option ${active ? "active" : ""}`}
               >
-                <CatIcon aria-hidden className="h-4 w-4 shrink-0" style={{ color: m.color }} />
+                <CatIcon aria-hidden size={16} style={{ color: m.color }} />
                 {m.label}
               </button>
             );
@@ -204,6 +209,9 @@ export default function JournalDailyGlewPage() {
   const [composerDraft, setComposerDraft] = useState("");
   const [composerAttachments, setComposerAttachments] = useState<QuestAttachment[]>([]);
   const [search, setSearch] = useState("");
+  // The log on the left picks a date (or "all"); the category tabs filter what is shown.
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
+  const [filterCat, setFilterCat] = useState<GlewCategory | "all">("all");
 
   // Inline per-reflection edit in the main history list (separate from the complete-day dialog's editor).
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -240,13 +248,6 @@ export default function JournalDailyGlewPage() {
   }
 
   const sortedDesc = useMemo(() => [...entries].sort((a, b) => b.date.localeCompare(a.date)), [entries]);
-  // Day-level search — matches the reference: a query matches if it appears anywhere in the
-  // day's JSON (any category's text), and the whole day (all its lines) still shows.
-  const filteredDays = useMemo(() => {
-    if (!search.trim()) return sortedDesc;
-    const q = search.toLowerCase();
-    return sortedDesc.filter((e) => JSON.stringify(e).toLowerCase().includes(q));
-  }, [sortedDesc, search]);
   const totalLines = useMemo(
     () => entries.reduce((n, e) => n + CATEGORY_ORDER.reduce((m, c) => m + e[c].length, 0), 0),
     [entries],
@@ -324,6 +325,7 @@ export default function JournalDailyGlewPage() {
     const undo = persistWithUndo([{ ...finalForm, updatedAt: now }, ...withoutSameDate], `${originalDate ? "Edited" : "Added"} entry for ${fmtDateFull(finalForm.date)}`);
     setDialogOpen(false);
     setOriginalDate(null);
+    setPickedDate(finalForm.date);
     toast({
       title: "Changes saved",
       duration: 5000,
@@ -360,6 +362,7 @@ export default function JournalDailyGlewPage() {
       updatedAt: new Date().toISOString(),
     };
     persistWithUndo([updated, ...entries.filter((e) => e.date !== today)], "Reflection added");
+    setPickedDate(today);
     setComposerDraft("");
     setComposerAttachments([]);
   }
@@ -405,269 +408,256 @@ export default function JournalDailyGlewPage() {
     persistWithUndo(next, "Reflection deleted");
   }
 
-  return (
-    <JournalShell>
-      <JournalBackLink />
-      <JournalHero
-        eyebrow="Gratitudes · Wins · Exciteds · Lessons"
-        title="Daily GLEW,"
-        emphasis="one entry a day."
-        copy="A short daily check-in: what you're grateful for, what went well, what you're excited about, and what's weighing on you."
-        statValue={`${sortedDesc.length} ${sortedDesc.length === 1 ? "day" : "days"}`}
-        statLabel={`${totalLines} reflection${totalLines === 1 ? "" : "s"} kept`}
-      />
-      <RelatedJournalNav />
+  const q = search.trim().toLowerCase();
+  const catOn = (cat: GlewCategory) => filterCat === "all" || cat === filterCat;
+  const linesOf = (e: GlewEntry, onlyFilter = true) => CATEGORY_ORDER
+    .flatMap((cat) => e[cat].map((line, idx) => ({ cat, idx, line })))
+    .filter(({ cat, line }) => (!onlyFilter || catOn(cat)) && (!q || line.text.toLowerCase().includes(q)));
+  // The log on the left picks one date, or every date at once; the tabs filter what is shown by category.
+  const view = pickedDate === "all" ? "all" : pickedDate && sortedDesc.some((e) => e.date === pickedDate) ? pickedDate : (sortedDesc[0]?.date ?? "all");
+  const viewEntry = view === "all" ? undefined : sortedDesc.find((e) => e.date === view);
+  const logDays = q ? sortedDesc.filter((e) => linesOf(e, false).length > 0) : sortedDesc;
+  const tabCounts = Object.fromEntries(CATEGORY_ORDER.map((cat) => [cat, (viewEntry ? [viewEntry] : sortedDesc).reduce((n, e) => n + e[cat].length, 0)])) as Record<GlewCategory, number>;
+  const tabTotal = CATEGORY_ORDER.reduce((n, cat) => n + tabCounts[cat], 0);
+  const scopeLabel = viewEntry ? fmtDateLong(viewEntry.date) : "Every date";
 
-      {/* Category legend — icon, name, and a brief description of what each category means */}
-      <div className="mb-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        {CATEGORY_ORDER.map((cat) => {
-          const meta = CATEGORY_META[cat];
-          const Icon = meta.icon;
-          return (
-            <div
-              key={cat}
-              className="flex items-start gap-2.5 rounded-xl border border-[var(--jrnl-line)] bg-[var(--jrnl-paper)] p-3 shadow-[var(--jrnl-shadow)]"
-            >
-              <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                style={{ backgroundColor: `${meta.color}1a`, color: meta.color }}
-              >
-                <Icon aria-hidden className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[13px] font-semibold text-[var(--jrnl-ink)]">{meta.label}</p>
-                <p className="text-[11px] leading-snug text-[var(--jrnl-muted)]">{meta.description}</p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <GlewDoneToday />
-
-      {/* Composer — one category, one reflection at a time */}
-      <div className="mb-6 rounded-xl border border-[var(--jrnl-line)] bg-[var(--jrnl-paper)] p-[17px] shadow-[var(--jrnl-shadow)]">
-        <div className="mb-2.5 flex items-center justify-between gap-3">
-          <strong className="text-[13px] text-[var(--jrnl-ink)]">{CATEGORY_META[composerCategory].prompt}</strong>
-          <span className="text-[11px] text-[var(--jrnl-muted)]">Enter to add · Shift+Enter for a new line</span>
-        </div>
-        <div className="flex items-start gap-2">
-          <GlewCategoryPicker value={composerCategory} onChange={setComposerCategory} size="md" />
-          <div className="min-w-0 flex-1">
-            <AttachmentArea attachments={composerAttachments} onChange={setComposerAttachments} showHint={false}>
+  const renderLine = (date: string, cat: GlewCategory, idx: number, line: GlewLine, showCategory: boolean) => {
+    const meta = CATEGORY_META[cat];
+    const Icon = meta.icon;
+    const key = lineKey(date, cat, idx);
+    const isEditing = editingKey === key;
+    return (
+      <div key={key} className="cc-glew-line">
+        <span className="cc-glew-dot" style={{ background: `${meta.color}26`, color: meta.color }}><Icon aria-hidden size={14} /></span>
+        <div className="cc-glew-body">
+          {showCategory && <span className="cc-kicker" style={{ color: meta.color }}>{meta.label}</span>}
+          {isEditing ? (
+            <div className="cc-glew-edit">
               <Textarea
-                value={composerDraft}
-                onChange={(e) => setComposerDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addReflection(); }
+                value={editingText}
+                onChange={(ev) => setEditingText(ev.target.value)}
+                onKeyDown={(ev) => {
+                  if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); saveInlineEdit(date, cat, idx); }
+                  if (ev.key === "Escape") { ev.preventDefault(); cancelInlineEdit(); }
                 }}
-                placeholder={CATEGORY_META[composerCategory].prompt}
-                rows={1}
-                className="min-h-[44px] max-h-[130px] resize-y border-[var(--jrnl-line)] bg-[var(--jrnl-paper-2)] pr-10 text-[var(--jrnl-ink)] placeholder:text-[var(--jrnl-muted)]"
+                autoFocus
+                rows={3}
+                className="cc-glew-textarea min-h-[76px] flex-1 resize-y text-[13px]"
               />
-            </AttachmentArea>
-          </div>
-        </div>
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-[12px] text-[var(--jrnl-muted)]">
-            <Paperclip aria-hidden className="h-3.5 w-3.5" /> Attach a file
-          </span>
-          <Button onClick={addReflection} className="bg-[var(--jrnl-sage)] font-semibold text-white hover:bg-[var(--jrnl-sage-deep)]">
-            <Plus className="mr-1.5 h-4 w-4" /> Add reflection
-          </Button>
-        </div>
-      </div>
-
-      {/* Search + Undo/Redo/Export */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--jrnl-muted)]" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search your reflections…"
-            aria-label="Search daily reflections"
-            className="border-[var(--jrnl-line)] bg-[var(--jrnl-paper)] pl-9 text-[var(--jrnl-ink)] placeholder:text-[var(--jrnl-muted)]"
-          />
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            variant="outline"
-            disabled={!lastUndo}
-            onClick={() => lastUndo?.undo()}
-            title={lastUndo?.label || "No changes to undo"}
-            className="border-[var(--jrnl-line)] bg-[var(--jrnl-paper)] text-[var(--jrnl-muted)] hover:border-[var(--jrnl-sage)] hover:text-[var(--jrnl-sage-deep)] disabled:opacity-40"
-          >
-            <Undo2 className="mr-1.5 h-4 w-4" /> Undo
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!lastRedo}
-            onClick={() => lastRedo?.redo()}
-            title={lastRedo?.label ? `Redo: ${lastRedo.label}` : "No changes to redo"}
-            className="border-[var(--jrnl-line)] bg-[var(--jrnl-paper)] text-[var(--jrnl-muted)] hover:border-[var(--jrnl-sage)] hover:text-[var(--jrnl-sage-deep)] disabled:opacity-40"
-          >
-            <Redo2 className="mr-1.5 h-4 w-4" /> Redo
-          </Button>
-          <Button
-            onClick={handleExport}
-            variant="outline"
-            disabled={entries.length === 0}
-            className="border-[var(--jrnl-line)] bg-[var(--jrnl-paper)] text-[var(--jrnl-muted)] hover:border-[var(--jrnl-sage)] hover:text-[var(--jrnl-sage-deep)]"
-          >
-            <Download className="mr-1.5 h-4 w-4" /> Export CSV
-          </Button>
-        </div>
-      </div>
-
-      <p className="dash-mono mb-3 normal-case text-[var(--jrnl-muted)]">
-        {filteredDays.length} {filteredDays.length === 1 ? "day" : "days"} logged
-        {search.trim() && ` matching "${search.trim()}"`}
-      </p>
-
-      {/* History — individual reflections, grouped by day */}
-      {filteredDays.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[var(--jrnl-line)] bg-[var(--jrnl-paper)]/40 p-12 text-center">
-          <HeartHandshake aria-hidden className="mx-auto mb-3 h-9 w-9 text-[var(--jrnl-sage)] opacity-50" />
-          <h2 className="jrnl-display text-[26px] text-[var(--jrnl-ink)]">
-            {search.trim() ? "Nothing found here." : "Make room for the first check-in."}
-          </h2>
-          <p className="mt-1 text-xs text-[var(--jrnl-muted)]">
-            {search.trim() ? "Try another word or clear your search." : "Four honest lines can change the shape of a day."}
-          </p>
-          {!search.trim() && (
-            <Button onClick={openAdd} className="mt-4 bg-[var(--jrnl-sage)] text-white hover:bg-[var(--jrnl-sage-deep)]">
-              <Plus className="mr-1.5 h-4 w-4" /> Open today's check-in
-            </Button>
+              <button type="button" className="cc-glew-tool" onClick={() => saveInlineEdit(date, cat, idx)} title="Save" aria-label="Save reflection"><Check size={15} /></button>
+              <button type="button" className="cc-glew-tool" onClick={cancelInlineEdit} title="Cancel" aria-label="Cancel editing"><X size={15} /></button>
+            </div>
+          ) : (
+            <>
+              <p className="cc-glew-text">{line.text}</p>
+              {line.attachments && line.attachments.length > 0 && (
+                <div style={{ marginTop: 6 }}>
+                  <AttachmentArea attachments={line.attachments} onChange={() => {}} disabled showHint={false}>{null}</AttachmentArea>
+                </div>
+              )}
+            </>
           )}
         </div>
-      ) : (
-        <div className="space-y-3">
-          {filteredDays.map((e) => {
-            const lines = CATEGORY_ORDER.flatMap((cat) => e[cat].map((line, idx) => ({ cat, idx, line })));
-            return (
-              <article
-                key={e.date}
-                className="rounded-lg border border-[var(--jrnl-line)] bg-[var(--jrnl-paper)] p-4 transition-colors hover:shadow-[var(--jrnl-shadow)]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="jrnl-display text-[19px] text-[var(--jrnl-ink)]">{fmtDateFull(e.date)}</h3>
-                    <p className="mt-0.5 text-[11px] text-[var(--jrnl-muted)]">
-                      {lines.length} reflection{lines.length === 1 ? "" : "s"}
-                      {e.updatedAt && ` · saved ${fmtTime(e.updatedAt)}`}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 gap-0.5">
-                    <button
-                      onClick={() => openEdit(e)}
-                      className="dash-focus rounded-md p-1.5 text-[var(--jrnl-muted)] hover:bg-[var(--jrnl-sage-soft)] hover:text-[var(--jrnl-sage-deep)]"
-                      title="Edit day"
-                      aria-label={`Edit ${fmtDateFull(e.date)}`}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setConfirmDeleteDate(e.date)}
-                      className="dash-focus rounded-md p-1.5 text-[var(--jrnl-muted)] hover:bg-[var(--jrnl-rose-soft)] hover:text-[var(--jrnl-rose)]"
-                      title="Delete day"
-                      aria-label={`Delete ${fmtDateFull(e.date)}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
+        {!isEditing && (
+          <div className="cc-glew-actions">
+            <button type="button" className="cc-glew-tool" onClick={() => startInlineEdit(date, cat, idx, line.text)} title="Edit reflection" aria-label="Edit reflection"><Pencil size={14} /></button>
+            <GlewCategoryPicker value={cat} onChange={(newCat) => recategorizeLine(date, cat, idx, newCat)} size="sm" bare />
+            <button type="button" className="cc-glew-tool danger" onClick={() => deleteLine(date, cat, idx)} title="Delete reflection" aria-label="Delete reflection"><Trash2 size={14} /></button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
-                {lines.length === 0 ? (
-                  <p className="mt-2 text-xs italic text-[var(--jrnl-muted)]">Empty entry — click Edit to add lines.</p>
-                ) : (
-                  <div className="mt-2 divide-y divide-[var(--jrnl-line)]">
-                    {lines.map(({ cat, idx, line }) => {
-                      const meta = CATEGORY_META[cat];
-                      const Icon = meta.icon;
-                      const key = lineKey(e.date, cat, idx);
-                      const isEditing = editingKey === key;
-                      return (
-                        <div key={key} className="group flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
-                          <span
-                            className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full"
-                            style={{ backgroundColor: `${meta.color}26`, color: meta.color }}
-                          >
-                            <Icon aria-hidden className="h-3.5 w-3.5" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <span className="dash-mono normal-case" style={{ color: meta.color }}>{meta.label}</span>
-                            {isEditing ? (
-                              <div className="mt-1 flex items-start gap-2">
-                                <Textarea
-                                  value={editingText}
-                                  onChange={(ev) => setEditingText(ev.target.value)}
-                                  onKeyDown={(ev) => {
-                                    if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); saveInlineEdit(e.date, cat, idx); }
-                                    if (ev.key === "Escape") { ev.preventDefault(); cancelInlineEdit(); }
-                                  }}
-                                  autoFocus
-                                  rows={3}
-                                  className="min-h-[76px] flex-1 resize-y border-[var(--jrnl-line)] bg-[var(--jrnl-paper-2)] text-[13px] text-[var(--jrnl-ink)]"
-                                />
-                                <button onClick={() => saveInlineEdit(e.date, cat, idx)} title="Save" className="text-emerald-500 hover:text-emerald-400">
-                                  <Check className="h-4 w-4" />
-                                </button>
-                                <button onClick={cancelInlineEdit} title="Cancel" className="text-[var(--jrnl-muted)] hover:text-red-400">
-                                  <X className="h-4 w-4" />
-                                </button>
-                              </div>
-                            ) : (
-                              <>
-                                <p className="whitespace-pre-wrap text-[13px] text-[var(--jrnl-ink)]">{line.text}</p>
-                                {line.attachments && line.attachments.length > 0 && (
-                                  <div className="mt-1">
-                                    <AttachmentArea attachments={line.attachments} onChange={() => {}} disabled showHint={false}>
-                                      {null}
-                                    </AttachmentArea>
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
-                          {!isEditing && (
-                            <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                              <button
-                                onClick={() => startInlineEdit(e.date, cat, idx, line.text)}
-                                title="Edit reflection"
-                                className="dash-focus rounded-md p-1.5 text-[var(--jrnl-muted)] hover:bg-[var(--jrnl-sage-soft)] hover:text-[var(--jrnl-sage-deep)]"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <GlewCategoryPicker
-                                value={cat}
-                                onChange={(newCat) => recategorizeLine(e.date, cat, idx, newCat)}
-                                size="sm"
-                                bare
-                              />
-                              <button
-                                onClick={() => deleteLine(e.date, cat, idx)}
-                                title="Delete reflection"
-                                className="dash-focus rounded-md p-1.5 text-[var(--jrnl-muted)] hover:bg-[var(--jrnl-rose-soft)] hover:text-[var(--jrnl-rose)]"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </article>
+  // One panel per category for a single date, or one per date when every date is shown.
+  const renderBody = () => {
+    if (sortedDesc.length === 0) {
+      return (
+        <div className="cc-empty">
+          <HeartHandshake size={36} strokeWidth={1.3} />
+          <p className="cc-kicker">Daily GLEW</p>
+          <h2>Make room for the first check-in.</h2>
+          <p className="cc-muted">Four honest lines can change the shape of a day. Write your first reflection above and choose its category.</p>
+        </div>
+      );
+    }
+    if (viewEntry) {
+      const groups = CATEGORY_ORDER.filter(catOn).map((cat) => ({ cat, lines: linesOf(viewEntry).filter((l) => l.cat === cat) })).filter((g) => g.lines.length > 0);
+      const total = CATEGORY_ORDER.reduce((n, cat) => n + viewEntry[cat].length, 0);
+      return (
+        <article>
+          <header className="cc-brief-header">
+            <p className="cc-kicker">{filterCat === "all" ? "All categories" : CATEGORY_META[filterCat].label} / daily reflection</p>
+            <h2>{fmtDateFull(viewEntry.date)}</h2>
+            <div className="cc-form-footer">
+              <span className="cc-muted">{total} reflection{total === 1 ? "" : "s"}{viewEntry.updatedAt && ` · saved ${fmtTime(viewEntry.updatedAt)}`}</span>
+              <div className="cc-actions">
+                <button type="button" className="cc-button" onClick={() => openEdit(viewEntry)}><Pencil size={13} />Edit day</button>
+                <button type="button" className="cc-button danger" onClick={() => setConfirmDeleteDate(viewEntry.date)}><Trash2 size={13} />Delete day</button>
+              </div>
+            </div>
+          </header>
+          {groups.length === 0 ? (
+            <div className="cc-empty">
+              <Search size={32} strokeWidth={1.3} />
+              <h2>{q ? "Nothing found here." : `No ${filterCat === "all" ? "reflections" : CATEGORY_META[filterCat].label.toLowerCase()} on this date.`}</h2>
+              <p className="cc-muted">{q ? "Try another word or clear your search." : "Add one above, or pick another category."}</p>
+            </div>
+          ) : groups.map(({ cat, lines }) => {
+            const meta = CATEGORY_META[cat];
+            const Icon = meta.icon;
+            return (
+              <section key={cat} className="cc-panel cc-glew-group" aria-label={meta.label}>
+                <div className="cc-section-heading"><Icon style={{ color: meta.color }} /><h3>{meta.label}</h3><span className="cc-section-number">{lines.length}</span></div>
+                {filterCat !== "all" && <p className="cc-muted" style={{ margin: "-6px 0 12px" }}>{meta.description}</p>}
+                <div className="cc-glew-lines">{lines.map(({ idx, line }) => renderLine(viewEntry.date, cat, idx, line, false))}</div>
+              </section>
             );
           })}
+        </article>
+      );
+    }
+    const shown = sortedDesc.map((e) => ({ e, lines: linesOf(e) })).filter((d) => d.lines.length > 0);
+    if (shown.length === 0) {
+      return (
+        <div className="cc-empty">
+          <Search size={32} strokeWidth={1.3} />
+          <h2>Nothing found here.</h2>
+          <p className="cc-muted">{q ? "Try another word or clear your search." : "No reflections in this category yet."}</p>
         </div>
-      )}
+      );
+    }
+    return (
+      <div>
+        {shown.map(({ e, lines }) => (
+          <section key={e.date} className="cc-panel cc-glew-group" aria-label={fmtDateFull(e.date)}>
+            <div className="cc-section-heading">
+              <button type="button" className="cc-glew-datelink" onClick={() => setPickedDate(e.date)} title="Open this date"><h3>{fmtDateFull(e.date)}</h3></button>
+              <span className="cc-section-number">{lines.length}</span>
+            </div>
+            <div className="cc-glew-lines">{lines.map(({ cat, idx, line }) => renderLine(e.date, cat, idx, line, true))}</div>
+          </section>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <div className="command-center cc-glew">
+      <main className="cc-wrap">
+        <div className="cc-topline cc-kicker">
+          <span><Link href="/journal" className="cc-glew-back"><ArrowLeft aria-hidden size={13} />Back to Journal</Link></span>
+          <span><HeartHandshake size={13} /><span className="cc-secondary-label">Daily check-in</span></span>
+        </div>
+        <header className="cc-hero">
+          <div>
+            <p className="cc-kicker">Gratitudes · Wins · Exciteds · Lessons</p>
+            <h1>Daily GLEW</h1>
+            <span className="cc-tag" data-testid="glew-tag"><HeartHandshake aria-hidden size={12} />{sortedDesc.length} {sortedDesc.length === 1 ? "day" : "days"} · {totalLines} reflection{totalLines === 1 ? "" : "s"} kept</span>
+            <p className="cc-muted">A short daily check-in: what you're grateful for, what went well, what you're excited about, and what's weighing on you.</p>
+          </div>
+          <div className="cc-actions">
+            <button type="button" className="cc-button" disabled={!lastUndo} onClick={() => lastUndo?.undo()} title={lastUndo?.label || "No changes to undo"}><Undo2 size={14} />Undo</button>
+            <button type="button" className="cc-button" disabled={!lastRedo} onClick={() => lastRedo?.redo()} title={lastRedo?.label ? `Redo: ${lastRedo.label}` : "No changes to redo"}><Redo2 size={14} />Redo</button>
+            <button type="button" className="cc-button" disabled={entries.length === 0} onClick={handleExport}><Download size={14} />Export CSV</button>
+          </div>
+        </header>
+        <div className="cc-glew-related"><RelatedJournalNav /></div>
+
+        <div className="cc-workspace">
+          <aside className="cc-log">
+            <div className="cc-log-heading"><span className="cc-kicker">Reflection log</span><span className="cc-kicker">{String(sortedDesc.length).padStart(2, "0")}</span></div>
+            <div className="cc-entry-list">
+              <button type="button" className={`cc-entry-link ${view === "all" ? "active" : ""}`} aria-pressed={view === "all"} onClick={() => setPickedDate("all")}>
+                <time>All dates</time>
+                <span className="cc-day-marks">{totalLines} reflection{totalLines === 1 ? "" : "s"}</span>
+              </button>
+              {logDays.map((e) => {
+                const marks = CATEGORY_ORDER.filter((cat) => e[cat].length > 0);
+                return (
+                  <button type="button" key={e.date} className={`cc-entry-link ${e.date === view ? "active" : ""}`} aria-pressed={e.date === view} onClick={() => setPickedDate(e.date)}>
+                    <time dateTime={e.date}>{fmtDateLong(e.date)}</time>
+                    <span className="cc-day-marks" title={marks.map((cat) => CATEGORY_META[cat].label).join(", ")}>{marks.map((cat) => { const MarkIcon = CATEGORY_META[cat].icon; return <MarkIcon key={cat} aria-hidden size={12} />; })}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {q && logDays.length === 0 && <p className="cc-muted">No date matches “{search.trim()}”.</p>}
+            <p className="cc-muted" style={{ marginTop: 20, fontSize: 11 }}>Four honest lines<br />can change the shape of a day.</p>
+          </aside>
+
+          <div style={{ minWidth: 0 }}>
+            <GlewDoneToday />
+
+            {/* Composer — one category, one reflection at a time */}
+            <section className="cc-panel cc-glew-composer" aria-label="Add a reflection">
+              <div className="cc-section-heading">
+                <Plus />
+                <h3>{CATEGORY_META[composerCategory].prompt}</h3>
+                <span className="cc-section-number">Enter to add · Shift+Enter for a new line</span>
+              </div>
+              <div className="cc-glew-compose-row">
+                <GlewCategoryPicker value={composerCategory} onChange={setComposerCategory} size="md" />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <AttachmentArea attachments={composerAttachments} onChange={setComposerAttachments} showHint={false}>
+                    <Textarea
+                      value={composerDraft}
+                      onChange={(e) => setComposerDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addReflection(); }
+                      }}
+                      placeholder={CATEGORY_META[composerCategory].prompt}
+                      rows={1}
+                      className="cc-glew-textarea min-h-[44px] max-h-[130px] resize-y pr-10"
+                    />
+                  </AttachmentArea>
+                </div>
+              </div>
+              <div className="cc-form-footer" style={{ marginTop: 14 }}>
+                <span className="cc-muted cc-glew-attach"><Paperclip aria-hidden size={13} /> Attach a file</span>
+                <button type="button" className="cc-button primary" onClick={addReflection}><Plus size={14} />Add reflection</button>
+              </div>
+            </section>
+
+            <div className="cc-sticky-head">
+              <button type="button" className={`cc-overview-button ${filterCat === "all" ? "active" : ""}`} aria-pressed={filterCat === "all"} onClick={() => setFilterCat("all")}>
+                <HeartHandshake aria-hidden size={18} strokeWidth={1.6} />
+                <span>All reflections<small>{tabTotal} on {scopeLabel}</small></span>
+              </button>
+              <nav className="cc-categories cc-day-tabs" aria-label="Filter reflections by category">
+                {CATEGORY_ORDER.map((cat) => {
+                  const meta = CATEGORY_META[cat];
+                  const Icon = meta.icon;
+                  const active = filterCat === cat;
+                  return (
+                    <button type="button" key={cat} className={`cc-category ${active ? "active" : ""} ${tabCounts[cat] ? "" : "empty"}`} aria-pressed={active} onClick={() => setFilterCat(active ? "all" : cat)}>
+                      <Icon size={20} strokeWidth={1.5} style={{ color: meta.color }} />
+                      <span>{meta.label}<small>{meta.tag}</small></span>
+                      {tabCounts[cat] > 0 && <b className="cc-category-count">{tabCounts[cat]}</b>}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            <div className="cc-glew-search">
+              <Search aria-hidden size={14} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search your reflections…"
+                aria-label="Search daily reflections"
+              />
+              {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search"><X size={14} /></button>}
+            </div>
+
+            {renderBody()}
+          </div>
+        </div>
 
       {/* Editor dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="bg-[var(--jrnl-paper)] border border-[var(--jrnl-line)] text-[var(--jrnl-ink)] max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="cc-dialog bg-[var(--jrnl-paper)] border border-[var(--jrnl-line)] text-[var(--jrnl-ink)] max-w-2xl max-h-[90vh] overflow-y-auto">
           <div ref={isMobile ? swipeCallbackRef : undefined} className="contents">
           {isMobile && (
             <div className="flex justify-center pb-2 -mt-1">
@@ -791,7 +781,7 @@ export default function JournalDailyGlewPage() {
 
       {/* Delete confirmation */}
       <Dialog open={!!confirmDeleteDate} onOpenChange={(o) => !o && setConfirmDeleteDate(null)}>
-        <DialogContent className="bg-[var(--jrnl-paper)] border border-[var(--jrnl-line)] text-[var(--jrnl-ink)] sm:max-w-sm">
+        <DialogContent className="cc-dialog bg-[var(--jrnl-paper)] border border-[var(--jrnl-line)] text-[var(--jrnl-ink)] sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Delete this entry?</DialogTitle>
           </DialogHeader>
@@ -804,6 +794,7 @@ export default function JournalDailyGlewPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </JournalShell>
+      </main>
+    </div>
   );
 }

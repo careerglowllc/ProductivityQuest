@@ -77,7 +77,7 @@ export function GlewDoneTodayView({ items, isLoading = false, isError = false }:
   );
 }
 
-// Between the category legend and the composer, so the day's wins are in view while you write yours.
+// Above the composer, so the day's wins are in view while you write yours.
 export function GlewDoneToday() {
   const done = useCompletedToday();
   return <GlewDoneTodayView {...done} />;

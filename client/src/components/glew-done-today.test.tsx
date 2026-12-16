@@ -61,10 +61,10 @@ test("while loading or after a failure it says so instead of claiming nothing wa
   });
 });
 
-test("the Daily GLEW page shows it between the category legend and the composer", () => {
+test("the Daily GLEW page shows it above the composer", () => {
   const page = read("../pages/journal-daily-gews.tsx");
   assert.ok(page.includes("<GlewDoneToday />"));
-  assert.ok(page.indexOf("{/* Category legend") < page.indexOf("<GlewDoneToday />") && page.indexOf("<GlewDoneToday />") < page.indexOf("{/* Composer"));
+  assert.ok(page.indexOf("<GlewDoneToday />") < page.indexOf("{/* Composer"));
 });
 
 test("it reads the last 18 hours fresh each time the page opens, from a stable point so the query is not re-keyed as time passes", () => {
