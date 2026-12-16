@@ -10,9 +10,9 @@ import { scrollToId } from "./briefing-visuals";
 // and fold any section down to its heading. Order and folded sections belong to the entry and are saved on their own,
 // a moment after the last change.
 export type BoardView = { layout: string[]; collapsed: string[] };
-export function EntryBoard({ entry, onEdit, onDelete, onLayoutChange }: { entry: CommandEntry; onEdit: () => void; onDelete?: () => void; onLayoutChange?: (id: string, view: BoardView) => void }) {
+export function EntryBoard({ entry, onEdit, onRemoveSection, onLayoutChange }: { entry: CommandEntry; onEdit: () => void; onRemoveSection?: (blockId: string, label: string) => void; onLayoutChange?: (id: string, view: BoardView) => void }) {
   const reduced = useReducedMotion();
-  const blocks = entryBlocks(entry, onEdit, reduced);
+  const blocks = entryBlocks(entry, onEdit, reduced).filter(block => !entry.recycledSections?.includes(block.id));
   const defaults = blocks.map(block => block.id);
   const [saved, setSaved] = useState<string[] | undefined>(entry.layout);
   const [collapsedIds, setCollapsedIds] = useState<string[]>(entry.collapsed ?? []);
@@ -125,7 +125,7 @@ export function EntryBoard({ entry, onEdit, onDelete, onLayoutChange }: { entry:
             </button>
             {menuId === block.id && <div className="cc-grip-menu" role="menu">
               <button type="button" role="menuitem" aria-label="Edit entry" title="Edit entry" onClick={() => { setMenuId(null); onEdit(); }}><Pencil aria-hidden size={15} /></button>
-              {onDelete && <button type="button" role="menuitem" className="danger" aria-label="Delete entry" title="Delete entry" onClick={() => { setMenuId(null); onDelete(); }}><Trash2 aria-hidden size={15} /></button>}
+              {onRemoveSection && <button type="button" role="menuitem" className="danger" aria-label={`Delete ${block.label}`} title="Delete this section (it goes to Recycled)" onClick={() => { setMenuId(null); onRemoveSection(block.id, block.label); }}><Trash2 aria-hidden size={15} /></button>}
             </div>}
           </div>
           {block.render(number)}

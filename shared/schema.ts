@@ -162,6 +162,25 @@ export const userKv = pgTable(
   ],
 );
 
+// Command Center's Recycled bin: deleted entries (with a full copy in `data`) and deleted sections of entries.
+export const commandRecycled = pgTable(
+  "command_recycled",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("user_id").notNull().references(() => users.id),
+    kind: text("kind").notNull(),
+    entryId: text("entry_id").notNull(),
+    blockId: text("block_id"),
+    label: text("label").notNull(),
+    entryTitle: text("entry_title").notNull(),
+    entryDate: text("entry_date").notNull(),
+    category: text("category").notNull(),
+    data: text("data"),
+    deletedAt: timestamptz("deleted_at").notNull().defaultNow(),
+  },
+  (table) => [index("IDX_command_recycled_user").on(table.userId, table.deletedAt)],
+);
+
 export const shopItems = pgTable("shop_items", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").references(() => users.id), // null = global/default item, otherwise user-specific

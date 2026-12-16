@@ -51,9 +51,20 @@ export type CommandEntry = CommandEntryInput & {
   // both save on their own, not with the entry text.
   layout?: string[];
   collapsed?: string[];
+  // Sections deleted from the entry (block ids); they wait in the Recycled bin until restored.
+  recycledSections?: string[];
 };
 const blockIds = z.array(z.string().max(60)).max(60);
 export const commandLayoutInput = z.object({ layout: blockIds, collapsed: blockIds.optional() });
+
+// The Recycled bin keeps this many deleted entries and sections per account; past it the oldest go.
+export const COMMAND_RECYCLE_CAP = 3000;
+export type RecycledItem = {
+  id: number; kind: "entry" | "section"; entryId: string; blockId: string | null;
+  label: string; entryTitle: string; entryDate: string; category: CommandEntry["category"]; deletedAt: string;
+};
+export const commandSectionRecycleInput = z.object({ label: z.string().trim().min(1).max(160) });
+export const blockIdPattern = /^[a-zA-Z0-9_-]{1,60}$/;
 
 const shortText = z.string().max(2000);
 const textList = z.array(shortText).max(50);
@@ -84,5 +95,5 @@ export const commandImportSchema = z.object({
 });
 // An entry exactly as it was, put back by Undo after an edit or a delete.
 export const commandRestoreSchema = commandImportSchema.shape.entry.extend({
-  updatedAt: z.string().max(40), layout: blockIds.optional(), collapsed: blockIds.optional(),
+  updatedAt: z.string().max(40), layout: blockIds.optional(), collapsed: blockIds.optional(), recycledSections: blockIds.optional(),
 });

@@ -213,23 +213,38 @@ test("a folded section keeps its heading in the page, so it can still be found, 
   assert.ok(css.includes(".cc-block.cc-collapsed > .cc-panel > :not(.cc-section-heading) { display:none; }"));
 });
 
-test("tapping a section's grip opens a pen and trash menu for the entry, closed until then", () => {
+test("tapping a section's grip opens a pen and trash menu, and its trash deletes only that section, never the whole entry", () => {
   const html = render(noMission);
   assert.ok(html.includes('aria-haspopup="menu"') && html.includes('aria-expanded="false"'));
   assert.ok(!html.includes('role="menu"') && !html.includes("cc-grip-menu"), "nothing is open on load");
   const board = readFileSync(new URL("./entry-board.tsx", import.meta.url), "utf8");
   assert.ok(board.includes("onClick={() => setMenuId(current => current === block.id ? null : block.id)}"));
-  assert.ok(board.includes('aria-label="Edit entry"') && board.includes('aria-label="Delete entry"') && board.includes("<Pencil") && board.includes("<Trash2"));
+  assert.ok(board.includes('aria-label="Edit entry"') && board.includes("aria-label={`Delete ${block.label}`}") && board.includes("<Pencil") && board.includes("<Trash2"));
+  assert.ok(board.includes("onRemoveSection(block.id, block.label);") && !board.includes("onDelete"), "the menu has no way to delete the entry");
   assert.ok(board.includes('e.key === "Escape"') && board.includes('closest?.(".cc-grip-menu, .cc-grip")'), "closes on Escape or a tap elsewhere");
+  const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("onRemoveSection={(blockId, label) => void deleteSection(selected, blockId, label)}"));
+  assert.ok(page.includes("removeSection.mutateAsync({ id: entry.id, blockId, label })"));
+  assert.ok(page.includes("<Trash2 size={13} />Delete entry</button>"), "deleting the whole entry is its own, clearly named button");
 });
 
-test("editing or deleting an entry offers a 15 second Undo toast that puts the entry back exactly, and delete no longer asks first", () => {
+test("a section in the Recycled bin is not shown, and everything else in the entry is", () => {
+  const shown = blockIds(render(noMission));
+  const html = render(noMission, { recycledSections: ["principles", "gone"] });
+  assert.deepEqual(blockIds(html), shown.filter(id => id !== "principles"));
+  assert.ok(!html.includes("Operating principles</h3>") && !html.includes(">Principles</button>"), "nor its jump link");
+  assert.ok(html.includes("Venture command map") && html.includes("Conversion pathway"));
+});
+
+test("editing or deleting offers a 15 second Undo toast; a delete is undone from the Recycled bin, and delete no longer asks first", () => {
   const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
   assert.ok(page.includes("duration: 15000") && page.includes('<ToastAction altText="Undo"'));
-  assert.ok(page.includes('offerUndo("Entry deleted", entry)') && page.includes('offerUndo("Entry updated", before)'));
-  assert.ok(page.includes("restore.mutateAsync(entry)") && !page.includes("AlertDialog"));
+  assert.ok(page.includes('offerUndo("Entry deleted", undoDelete(recycledId))') && page.includes("offerUndo(`“${label}” deleted`, undoDelete(recycledId))"));
+  assert.ok(page.includes("const undoDelete = (recycledId: number) => async () => (await restoreRecycled.mutateAsync(recycledId)).entry;"), "Undo also takes it out of the bin");
+  assert.ok(page.includes("onClick={() => void undoWith(undoEdit(before))}") && page.includes("await restore.mutateAsync(entry);") && !page.includes("AlertDialog"));
   const hook = readFileSync(new URL("./use-command-entries.ts", import.meta.url), "utf8");
   assert.ok(hook.includes('apiRequest("PUT", `/api/command-center/${encodeURIComponent(entry.id)}/restore`, entry)'));
+  assert.ok(hook.includes('apiRequest("POST", `/api/command-center/recycled/${recycledId}/restore`)'));
 });
 
 test("the widget order is remembered on the entry in the account: saved on close, reported if it fails, and kept through an undo", () => {
@@ -239,7 +254,7 @@ test("the widget order is remembered on the entry in the account: saved on close
   assert.ok(hook.includes("{ layout, collapsed }, { keepalive: true }"), "and survives the page going away");
   assert.ok(hook.includes('title: "Could not save the section order"'), "a failed save is not silent");
   const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
-  assert.ok(page.includes("{ ...previous, layout: current.layout, collapsed: current.collapsed }"), "undoing an edit does not roll the order back");
+  assert.ok(page.includes("{ ...previous, layout: current.layout, collapsed: current.collapsed, recycledSections: current.recycledSections }"), "undoing an edit does not roll the order back");
 });
 
 test("the log lists each date once, as just the date, and a date holds the four categories as tabs", () => {
@@ -257,7 +272,7 @@ test("the log lists each date once, as just the date, and a date holds the four 
 test("the page shows the board for the entry on screen and saves its order on its own route, not with the entry text", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const page = read("../../pages/command-center.tsx");
-  assert.ok(page.includes("<EntryBoard entry={selected} onEdit={() => openEditor(selected)} onDelete={() => void deleteEntry(selected)} onLayoutChange={(id, view) => layout.mutate({ id, ...view })} />"));
+  assert.ok(page.includes("<EntryBoard entry={selected} onEdit={() => openEditor(selected)} onRemoveSection={(blockId, label) => void deleteSection(selected, blockId, label)} onLayoutChange={(id, view) => layout.mutate({ id, ...view })} />"));
   assert.ok(page.indexOf("<motion.article key={selected.id}") < page.indexOf("<EntryBoard"), "the board is keyed by the entry, so each entry starts from its own saved order");
   const hook = read("./use-command-entries.ts");
   assert.ok(hook.includes("`/api/command-center/${encodeURIComponent(id)}/layout`") && hook.includes("{ layout, collapsed }"));

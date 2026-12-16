@@ -1,12 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { CommandEntry, CommandEntryInput } from "@shared/command-center";
+import type { CommandEntry, CommandEntryInput, RecycledItem } from "@shared/command-center";
+
+const ENTRIES = ["/api/command-center"];
+const RECYCLED = ["/api/command-center/recycled"];
+
+/** The server's message from a failed request ("409: {\"message\":\"…\"}"), or undefined. */
+export function serverMessage(error: unknown): string | undefined {
+  const text = error instanceof Error ? error.message.replace(/^\d+:\s*/, "") : "";
+  try { return JSON.parse(text).message; } catch { return undefined; }
+}
 
 export function useCommandEntries() {
   const client = useQueryClient();
   const { toast } = useToast();
-  const entries = useQuery<CommandEntry[]>({ queryKey: ["/api/command-center"] });
+  const refresh = async () => { await Promise.all([client.invalidateQueries({ queryKey: ENTRIES }), client.invalidateQueries({ queryKey: RECYCLED })]); };
+  const entries = useQuery<CommandEntry[]>({ queryKey: ENTRIES });
+  const recycled = useQuery<RecycledItem[]>({ queryKey: RECYCLED });
   const save = useMutation({
     mutationFn: async ({ id, input }: { id?: string; input: CommandEntryInput }): Promise<CommandEntry> => {
       const response = await apiRequest(id ? "PATCH" : "POST", id ? `/api/command-center/${encodeURIComponent(id)}` : "/api/command-center", input);
@@ -14,9 +25,19 @@ export function useCommandEntries() {
     },
     onSuccess: async () => { await client.invalidateQueries({ queryKey: ["/api/command-center"] }); },
   });
+  // Deleting an entry or one of its sections puts it in the Recycled bin; the bin id is what Undo restores.
   const remove = useMutation({
-    mutationFn: async (id: string) => { await apiRequest("DELETE", `/api/command-center/${encodeURIComponent(id)}`); },
-    onSuccess: async () => { await client.invalidateQueries({ queryKey: ["/api/command-center"] }); },
+    mutationFn: async (id: string): Promise<{ recycledId: number }> => (await apiRequest("DELETE", `/api/command-center/${encodeURIComponent(id)}`)).json(),
+    onSuccess: refresh,
+  });
+  const removeSection = useMutation({
+    mutationFn: async ({ id, blockId, label }: { id: string; blockId: string; label: string }): Promise<{ recycledId: number }> =>
+      (await apiRequest("POST", `/api/command-center/${encodeURIComponent(id)}/sections/${encodeURIComponent(blockId)}/recycle`, { label })).json(),
+    onSuccess: refresh,
+  });
+  const restoreRecycled = useMutation({
+    mutationFn: async (recycledId: number): Promise<{ entry: CommandEntry }> => (await apiRequest("POST", `/api/command-center/recycled/${recycledId}/restore`)).json(),
+    onSuccess: refresh,
   });
   // Puts an entry back exactly as it was: Undo after an edit or a delete.
   const restore = useMutation({
@@ -31,5 +52,5 @@ export function useCommandEntries() {
     },
     onError: () => { toast({ title: "Could not save the section order", description: "Your arrangement is showing here but may not be remembered. Move a section again to retry.", variant: "destructive" }); },
   });
-  return { entries, save, remove, restore, layout };
+  return { entries, recycled, save, remove, removeSection, restoreRecycled, restore, layout };
 }

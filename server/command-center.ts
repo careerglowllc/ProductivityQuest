@@ -1,6 +1,8 @@
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
-import { commandEntryInput, commandImportSchema, commandLayoutInput, commandRestoreSchema, type CommandEntry } from "../shared/command-center";
+import { blockIdPattern, COMMAND_RECYCLE_CAP, commandEntryInput, commandImportSchema, commandLayoutInput, commandRestoreSchema, commandSectionRecycleInput, type CommandEntry, type RecycledItem } from "../shared/command-center";
+
+export type RecycleInput = Omit<RecycledItem, "id" | "deletedAt"> & { data?: CommandEntry };
 
 export interface CommandStore {
   email(userId: string): Promise<string | undefined>;
@@ -11,9 +13,15 @@ export interface CommandStore {
   remove(userId: string, id: string): Promise<boolean>;
   // Writes the entry as given, over a live copy or a deletion tombstone.
   restore(userId: string, entry: CommandEntry): Promise<void>;
+  /** Adds to the account's Recycled bin and keeps only the newest `cap` items; returns the new item's id. */
+  recycle(userId: string, item: RecycleInput, cap: number): Promise<number>;
+  /** The account's bin, newest first, without the saved copies of deleted entries. */
+  listRecycled(userId: string): Promise<RecycledItem[]>;
+  getRecycled(userId: string, id: number): Promise<(RecycledItem & { data?: CommandEntry }) | undefined>;
+  dropRecycled(userId: string, id: number): Promise<boolean>;
 }
 
-export function registerCommandCenter(app: Express, auth: RequestHandler, store: CommandStore) {
+export function registerCommandCenter(app: Express, auth: RequestHandler, store: CommandStore, { recycleCap = COMMAND_RECYCLE_CAP } = {}) {
   app.use("/api/command-center", (_req, res, next) => {
     res.setHeader("Cache-Control", "private, no-store");
     next();
@@ -96,10 +104,75 @@ export function registerCommandCenter(app: Express, auth: RequestHandler, store:
   });
   app.delete("/api/command-center/:id", auth, async (req, res) => {
     try {
-      if (!await store.remove(req.session.userId!, req.params.id)) return res.status(404).json({ message: "Entry not found." });
-      res.status(204).end();
+      const userId = req.session.userId!;
+      const existing = await store.get(userId, req.params.id);
+      if (!existing) return res.status(404).json({ message: "Entry not found." });
+      // Into the bin first, so a failure part way never loses the entry.
+      const recycledId = await store.recycle(userId, {
+        kind: "entry", entryId: existing.id, blockId: null, label: existing.title,
+        entryTitle: existing.title, entryDate: existing.date, category: existing.category, data: existing,
+      }, recycleCap);
+      if (!await store.remove(userId, req.params.id)) {
+        await store.dropRecycled(userId, recycledId);
+        return res.status(404).json({ message: "Entry not found." });
+      }
+      res.json({ recycledId });
     } catch {
       res.status(500).json({ message: "Could not delete your entry. Please retry." });
+    }
+  });
+  // Deletes one section of an entry, not the entry: it is hidden on the entry and waits in the bin.
+  app.post("/api/command-center/:id/sections/:blockId/recycle", auth, async (req, res) => {
+    const parsed = commandSectionRecycleInput.safeParse(req.body);
+    if (!parsed.success || !blockIdPattern.test(req.params.blockId)) return res.status(400).json({ message: "Invalid section." });
+    try {
+      const userId = req.session.userId!;
+      const existing = await store.get(userId, req.params.id);
+      if (!existing) return res.status(404).json({ message: "Entry not found." });
+      const blockId = req.params.blockId;
+      const entry = { ...existing, recycledSections: Array.from(new Set([...(existing.recycledSections ?? []), blockId])) };
+      const recycledId = await store.recycle(userId, {
+        kind: "section", entryId: existing.id, blockId, label: parsed.data.label,
+        entryTitle: existing.title, entryDate: existing.date, category: existing.category,
+      }, recycleCap);
+      if (!await store.update(userId, entry)) {
+        await store.dropRecycled(userId, recycledId);
+        return res.status(404).json({ message: "Entry not found." });
+      }
+      res.json({ recycledId, entry });
+    } catch {
+      res.status(500).json({ message: "Could not delete that section. Please retry." });
+    }
+  });
+  app.get("/api/command-center/recycled", auth, async (req, res) => {
+    try {
+      res.json(await store.listRecycled(req.session.userId!));
+    } catch {
+      res.status(500).json({ message: "Could not load the Recycled bin. Please retry." });
+    }
+  });
+  app.post("/api/command-center/recycled/:rid/restore", auth, async (req, res) => {
+    const rid = Number(req.params.rid);
+    if (!Number.isInteger(rid) || rid <= 0) return res.status(400).json({ message: "Invalid item." });
+    try {
+      const userId = req.session.userId!;
+      const item = await store.getRecycled(userId, rid);
+      if (!item) return res.status(404).json({ message: "That item is no longer in the Recycled bin." });
+      let entry: CommandEntry;
+      if (item.kind === "entry") {
+        if (!item.data) return res.status(409).json({ message: "This entry has no saved copy to restore." });
+        entry = item.data;
+        await store.restore(userId, entry);
+      } else {
+        const existing = await store.get(userId, item.entryId);
+        if (!existing) return res.status(409).json({ message: `Restore the entry “${item.entryTitle}” first; this section belongs to it.` });
+        entry = { ...existing, recycledSections: (existing.recycledSections ?? []).filter(id => id !== item.blockId) };
+        if (!await store.update(userId, entry)) return res.status(409).json({ message: `Restore the entry “${item.entryTitle}” first; this section belongs to it.` });
+      }
+      await store.dropRecycled(userId, rid);
+      res.json({ entry });
+    } catch {
+      res.status(500).json({ message: "Could not restore that. Please retry." });
     }
   });
 }

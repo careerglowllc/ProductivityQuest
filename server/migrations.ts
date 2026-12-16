@@ -146,6 +146,26 @@ export async function runStartupMigrations() {
       CREATE UNIQUE INDEX IF NOT EXISTS "UQ_user_kv_user_key" ON user_kv (user_id, key)
     `;
 
+    // Migration: Command Center's Recycled bin (deleted entries and sections, restorable).
+    await sql`
+      CREATE TABLE IF NOT EXISTS command_recycled (
+        id SERIAL PRIMARY KEY,
+        user_id VARCHAR NOT NULL REFERENCES users(id),
+        kind TEXT NOT NULL,
+        entry_id TEXT NOT NULL,
+        block_id TEXT,
+        label TEXT NOT NULL,
+        entry_title TEXT NOT NULL,
+        entry_date TEXT NOT NULL,
+        category TEXT NOT NULL,
+        data TEXT,
+        deleted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await sql`
+      CREATE INDEX IF NOT EXISTS "IDX_command_recycled_user" ON command_recycled (user_id, deleted_at)
+    `;
+
     // Migration: The "Housing" financial item category was always the Rocklin rental
     // property's costs, not personal housing — rename it so it's grouped with Investments
     // instead of Expenses, and free up "Personal Housing" as its own expense category.
