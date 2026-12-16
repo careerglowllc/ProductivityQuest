@@ -113,3 +113,41 @@ test("the edit form has a Percent / Hours / Minutes switch, shows each amount's 
   assert.ok(source.includes(`percent: "any", hours: "any", minutes: "any"`), "any amount, not just whole steps, so the browser never blocks a save");
   assert.ok(source.includes("left`") && source.includes("over`") && source.includes("must be ${WORKING_HOURS_PER_DAY}h"));
 });
+
+test("changing one amount spreads the rest over the unlocked others, in proportion, so the day always adds up", async () => {
+  const { rebalanceAmounts } = await import("@/lib/command-overview");
+  const sum = (w: Record<string, number>) => Math.round(Object.values(w).reduce((a, b) => a + b, 0) * 100) / 100;
+  const base = { finance: 384, "mental-health": 384, fitness: 48, relationships: 144 };
+  const more = rebalanceAmounts(base, "finance", 480, [], "minutes");
+  assert.equal(more.finance, 480);
+  assert.equal(sum(more), 960, "16 hours exactly, with every minute whole");
+  assert.ok(more["mental-health"] < 384 && more.fitness < 48 && more.relationships < 144, "the others gave up time");
+  assert.ok(Object.values(more).every(Number.isInteger));
+  assert.deepEqual(rebalanceAmounts(base, "finance", 384, [], "minutes"), base, "no change, no drift");
+
+  const held = rebalanceAmounts(base, "finance", 400, ["fitness"], "minutes");
+  assert.equal(held.fitness, 48, "a locked row keeps its minutes");
+  assert.equal(sum(held), 960);
+  assert.ok(held["mental-health"] < 384 && held.relationships < 144);
+
+  const capped = rebalanceAmounts(base, "finance", 5000, ["fitness"], "minutes");
+  assert.equal(capped.finance, 912, "held to what the locked row leaves: 960 - 48");
+  assert.deepEqual([capped["mental-health"], capped.relationships], [0, 0]);
+
+  const alone = rebalanceAmounts(base, "finance", 500, ["mental-health", "fitness", "relationships"], "minutes");
+  assert.deepEqual(alone, { ...base, finance: 500 }, "with everything else locked, only it changes (and the total shows the gap)");
+
+  const hours = rebalanceAmounts({ finance: 6.4, "mental-health": 6.4, fitness: 0.8, relationships: 2.4 }, "fitness", 1, [], "hours");
+  assert.equal(sum(hours), 16);
+  const percent = rebalanceAmounts({ finance: 40, "mental-health": 40, fitness: 5, relationships: 15 }, "finance", 33, [], "percent");
+  assert.equal(sum(percent), 100);
+  const fromZero = rebalanceAmounts({ finance: 100, "mental-health": 0, fitness: 0, relationships: 0 }, "finance", 40, [], "percent");
+  assert.deepEqual([fromZero["mental-health"], fromZero.fitness, fromZero.relationships], [20, 20, 20].map((n, i) => [20, 20, 20][i]), "others at zero share it evenly");
+});
+
+test("each row has a lock, and typing digit by digit rebalances from the amounts as they were when the box got focus", () => {
+  const source = read("./day-overview.tsx");
+  assert.ok(source.includes("onFocus={() => { focusBase.current = amounts; }}") && source.includes("rebalanceAmounts(focusBase.current ?? amounts, c.id,"));
+  assert.ok(source.includes("aria-pressed={locked.includes(c.id)}") && source.includes("`${locked.includes(c.id) ? \"Unlock\" : \"Lock\"} ${c.label}`"));
+  assert.ok(source.includes("setLocked([])"), "a new edit starts with nothing locked");
+});

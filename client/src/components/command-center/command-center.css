@@ -88,6 +88,12 @@
 .cc-unit-switch button { padding:6px 12px; border:1px solid var(--cc-line); border-radius:999px; background:var(--cc-panel); color:var(--cc-ink); font:500 12px 'DM Sans',sans-serif; cursor:pointer; }
 .cc-unit-switch button.active { background:var(--cc-accent); border-color:var(--cc-accent); color:var(--cc-bg); }
 .cc-unit-equiv { display:block; margin-top:4px; font:400 11px 'IBM Plex Mono',monospace; }
+.cc-amount { display:flex; align-items:center; gap:6px; }
+.cc-form .cc-amount input { flex:1; min-width:0; }
+.cc-lock { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; margin-top:7px; flex-shrink:0; border:1px solid var(--cc-line); border-radius:4px; background:var(--cc-panel); color:var(--cc-muted); cursor:pointer; }
+.cc-lock:hover { color:var(--cc-accent); border-color:var(--cc-accent); }
+.cc-lock.active { background:var(--cc-accent); border-color:var(--cc-accent); color:var(--cc-bg); }
+.cc-lock-hint { margin:0; font-size:11.5px; }
 @media (max-width:700px) { .cc-overview-grid { grid-template-columns:1fr; } .cc-priority-bars li { grid-template-columns:110px minmax(0,1fr) 96px; gap:10px; } .cc-overview-row { grid-template-columns:1fr; } }
 .cc-day-switch { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 .cc-day-switch button { padding:6px 12px; border:1px solid var(--cc-line); border-radius:16px; background:var(--cc-panel); font-size:12px; color:var(--cc-ink); cursor:pointer; }

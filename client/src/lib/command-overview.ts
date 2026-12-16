@@ -79,4 +79,34 @@ export function weightsFromUnit(amounts: Weights, unit: EntryUnit): Weights {
   return percents;
 }
 
+const PRECISION: Record<EntryUnit, number> = { percent: 0.1, hours: 0.01, minutes: 1 };
+const TARGET: Record<EntryUnit, number> = { percent: 100, hours: WORKING_HOURS_PER_DAY, minutes: WORKING_HOURS_PER_DAY * 60 };
+
+/**
+ * Sets one amount and spreads what is left of the day over the others, in step with what they were in `base`, so the
+ * total stays whole. A locked amount stays as it was and takes none of it. The changed amount is held to what the
+ * locked ones leave; when every other amount is locked there is nobody to give or take, and only it changes.
+ */
+export function rebalanceAmounts(base: Weights, changed: Category, value: number, locked: readonly Category[], unit: EntryUnit): Weights {
+  const step = PRECISION[unit], decimals = unit === "hours" ? 2 : unit === "percent" ? 1 : 0;
+  const units = (amount: number) => Math.round((Number(amount) || 0) / step);
+  const back = (count: number) => round(count * step, decimals);
+  const free = commandCategories.filter(category => category !== changed && !locked.includes(category));
+  if (!free.length) return { ...base, [changed]: value };
+  const target = units(TARGET[unit]);
+  const held = commandCategories.filter(category => category !== changed && locked.includes(category)).reduce((sum, category) => sum + units(base[category]), 0);
+  const room = Math.max(0, target - held);
+  const asked = Math.max(0, units(value));
+  const mine = Math.min(asked, room);
+  const left = room - mine;
+  const weight = free.map(category => units(base[category]));
+  const weightSum = weight.reduce((a, b) => a + b, 0);
+  const shares = free.map((_, i) => weightSum > 0 ? Math.floor(left * weight[i] / weightSum) : Math.floor(left / free.length));
+  const biggest = weight.indexOf(Math.max(...weight));
+  shares[biggest] += left - shares.reduce((a, b) => a + b, 0);
+  const next = { ...base, [changed]: asked > room ? back(mine) : value } as Weights;
+  free.forEach((category, i) => { next[category] = back(shares[i]); });
+  return next;
+}
+
 export const evenWeights = (): Weights => ({ finance: 25, "mental-health": 25, fitness: 25, relationships: 25 });

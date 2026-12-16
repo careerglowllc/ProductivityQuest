@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, GripVertical, LayoutGrid, Moon, Pencil } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, GripVertical, LayoutGrid, Lock, Moon, Pencil, Unlock } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { dayOverviewInput, type CommandEntry, type DayOverview, type DayOverviewInput, type OverviewLayout } from "@shared/command-center";
-import { dayBreakdown, dayGoals, evenWeights, formatHours, hoursLabel, HOURS_PER_DAY, priorityBars, totalWeights, weightsFromUnit, weightsInUnit, WORKING_HOURS_PER_DAY, type EntryUnit, type Weights } from "@/lib/command-overview";
+import { dayBreakdown, dayGoals, evenWeights, formatHours, hoursLabel, HOURS_PER_DAY, priorityBars, rebalanceAmounts, totalWeights, weightsFromUnit, weightsInUnit, WORKING_HOURS_PER_DAY, type EntryUnit, type Weights } from "@/lib/command-overview";
 import { moveBlock, resolveBlockOrder } from "@/lib/command-block-order";
 import { allocationColors } from "./briefing";
 import { categories } from "./categories";
@@ -86,6 +86,10 @@ export function DayOverviewPanel({ date, entries, overview, saving, error, onSav
   const fold = (id: string) => arrange({ order, collapsed: folded.includes(id) ? folded.filter(other => other !== id) : [...folded, id] });
   const [amounts, setAmounts] = useState<Weights>(overview?.weights ?? evenWeights());
   const [unit, setUnit] = useState<EntryUnit>("percent");
+  // Rows held in place while another is edited, and the amounts as they were when the edited box got focus, so typing a number digit by digit never drifts the others.
+  const [locked, setLocked] = useState<Category[]>([]);
+  const focusBase = useRef<Weights | null>(null);
+  const [blank, setBlank] = useState<Category | null>(null);
   const [text, setText] = useState<Record<Category, string>>(() => Object.fromEntries(categories.map(c => [c.id, overview?.goals?.[c.id] ?? ""])) as Record<Category, string>);
   const [problem, setProblem] = useState("");
   // Whatever the unit, the weights are percents of the 16 waking hours; they and their total follow what is typed.
@@ -95,7 +99,7 @@ export function DayOverviewPanel({ date, entries, overview, saving, error, onSav
   const changeUnit = (next: EntryUnit) => { setAmounts(weightsInUnit(weights, next)); setUnit(next); };
 
   const startEditing = () => {
-    setAmounts(overview?.weights ?? evenWeights()); setUnit("percent");
+    setAmounts(overview?.weights ?? evenWeights()); setUnit("percent"); setLocked([]);
     setText(Object.fromEntries(categories.map(c => [c.id, overview?.goals?.[c.id] ?? ""])) as Record<Category, string>);
     setProblem(""); setEditing(true);
   };
@@ -125,9 +129,21 @@ export function DayOverviewPanel({ date, entries, overview, saving, error, onSav
           {([["percent", "Percent"], ["hours", "Hours"], ["minutes", "Minutes"]] as const).map(([value, label]) =>
             <button type="button" key={value} className={unit === value ? "active" : ""} aria-pressed={unit === value} onClick={() => changeUnit(value)}>{label}</button>)}
         </div>
+        <p className="cc-muted cc-lock-hint">Change one amount and the unlocked ones adjust to keep the total whole. Lock a row to keep it as it is.</p>
         {categories.map(c => <div className="cc-overview-row" key={c.id}>
-          <label>{c.label} ({UNIT_LABEL[unit]})<input type="number" min={0} max={UNIT_MAX[unit]} step={UNIT_STEP[unit]} value={amounts[c.id]} onChange={e => setAmounts({ ...amounts, [c.id]: e.target.value === "" ? 0 : Number(e.target.value) })} />
-            <small className="cc-muted cc-unit-equiv">= {unit === "percent" ? hoursLabel(weights[c.id]) : `${weights[c.id]}% · ${hoursLabel(weights[c.id])}`}</small></label>
+          <div className="cc-amount-field">
+            <label htmlFor={`cc-amount-${c.id}`}>{c.label} ({UNIT_LABEL[unit]})</label>
+            <div className="cc-amount">
+              <input id={`cc-amount-${c.id}`} type="number" min={0} max={UNIT_MAX[unit]} step={UNIT_STEP[unit]} value={blank === c.id ? "" : amounts[c.id]}
+                onFocus={() => { focusBase.current = amounts; }} onBlur={() => { focusBase.current = null; setBlank(null); }}
+                onChange={e => { setBlank(e.target.value === "" ? c.id : null); setAmounts(rebalanceAmounts(focusBase.current ?? amounts, c.id, e.target.value === "" ? 0 : Number(e.target.value), locked, unit)); }} />
+              <button type="button" className={`cc-lock ${locked.includes(c.id) ? "active" : ""}`} aria-pressed={locked.includes(c.id)} title={locked.includes(c.id) ? "Locked: the others will not give or take its time" : "Lock so the others do not give or take its time"}
+                aria-label={`${locked.includes(c.id) ? "Unlock" : "Lock"} ${c.label}`} onClick={() => { focusBase.current = null; setLocked(list => list.includes(c.id) ? list.filter(id => id !== c.id) : [...list, c.id]); }}>
+                {locked.includes(c.id) ? <Lock aria-hidden size={14} /> : <Unlock aria-hidden size={14} />}
+              </button>
+            </div>
+            <small className="cc-muted cc-unit-equiv">= {unit === "percent" ? hoursLabel(weights[c.id]) : `${weights[c.id]}% \u00b7 ${hoursLabel(weights[c.id])}`}</small>
+          </div>
           <label>Main goal<input maxLength={300} value={text[c.id]} placeholder={goals[c.id]?.fromOverview ? "" : (goals[c.id]?.text ?? "Taken from that day's entry")} onChange={e => setText({ ...text, [c.id]: e.target.value })} /></label>
         </div>)}
         <p className={`cc-muted cc-overview-total ${balanced ? "" : "off"}`} role="status">{unit === "percent"
