@@ -33,7 +33,7 @@ import type { FinancialItem, NwSnapshot, FamilyContribution } from "@shared/sche
 import { rowsToCSV, type CSVExport } from "@/lib/csv-export";
 import { rothIraTrueAfterPenalty, rothIraEffectiveMultiplier, ROTH_TOTAL_BASIS } from "@/lib/roth-ira-tax";
 import { brokerageAfterTax } from "@/lib/brokerage-tax";
-import { coinbaseBtcTax, coinbaseSalesSummary, ledgerBtcTax } from "@/lib/btc-tax";
+import { coinbaseBtcTax, coinbaseHistoryHoldings, coinbaseSalesSummary, ledgerBtcTax } from "@/lib/btc-tax";
 import { domainAccountDetail, domainAfterTax } from "@/lib/domain-value";
 
 const CATEGORIES = [
@@ -6702,6 +6702,9 @@ export default function Finances() {
               const ledgerTax = ledgerBtcTax(btcHoldings, btcPrice);
               const coinbaseTax = coinbaseBtcTax(coinbaseBtcHoldings, btcPrice);
               const coinbaseSales = coinbaseSalesSummary();
+              const coinbaseHistory = coinbaseHistoryHoldings();
+              // BTC held minus the BTC the purchase and sale history accounts for; negative means some left with no sale recorded.
+              const coinbaseUnexplainedBtc = coinbaseBtcHoldings - coinbaseHistory.btc;
               const isLoading = btcLoading || ibitLoading;
               const fmt = (n: number) => n > 0
                 ? `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -6714,7 +6717,10 @@ export default function Finances() {
 
               const compareRows = [
                 { key: "ibit", label: "🌿 IBIT (Roth IRA)", cardClass: "border-emerald-500/30", labelClass: "text-emerald-300", current: ibitCurrentValue, afterTax: ibitAfterTaxValue, costBasis: ibitCostBasis, note: "cost basis is an estimate — Roth IRA doesn't track IBIT separately from VTSAX" },
-                { key: "coinbase", label: "🔵 Coinbase", cardClass: "border-orange-500/30", labelClass: "text-orange-300", current: coinbaseValue, cashedOut: coinbaseSales.proceeds, afterTax: coinbaseTax.afterTaxValue, costBasis: coinbaseTax.costBasis + coinbaseSales.costBasisSold, note: "real cost basis from your Coinbase + Ledger purchase history (the Ledger BTC was moved here Dec 3 2026)", soldNote: `Includes ${coinbaseSales.btcSold.toFixed(8)} BTC you sold on Dec 3 2026: ${fmt(coinbaseSales.proceeds)} received for ${fmt(coinbaseSales.costBasisSold)} of cost (${coinbaseSales.realizedGain >= 0 ? "+" : "-"}${fmt(Math.abs(coinbaseSales.realizedGain))} realized, after fees)` },
+                { key: "coinbase", label: "🔵 Coinbase", cardClass: "border-orange-500/30", labelClass: "text-orange-300", current: coinbaseValue, cashedOut: coinbaseSales.proceeds, afterTax: coinbaseTax.afterTaxValue, costBasis: coinbaseHistory.costBasis + coinbaseSales.costBasisSold, note: "real cost basis from your Coinbase + Ledger purchase history (the Ledger BTC was moved here Dec 3 2026)", soldNote: `Includes ${coinbaseSales.btcSold.toFixed(8)} BTC you sold on Dec 3 2026: ${fmt(coinbaseSales.proceeds)} received for ${fmt(coinbaseSales.costBasisSold)} of cost (${coinbaseSales.realizedGain >= 0 ? "+" : "-"}${fmt(Math.abs(coinbaseSales.realizedGain))} realized, after fees)`,
+                  gapNote: Math.abs(coinbaseUnexplainedBtc) < 0.0005 ? undefined : coinbaseUnexplainedBtc < 0
+                    ? `Your purchase history accounts for ${coinbaseHistory.btc.toFixed(8)} BTC here but you hold ${coinbaseBtcHoldings.toFixed(8)}. The ${Math.abs(coinbaseUnexplainedBtc).toFixed(8)} BTC difference (about ${fmt(Math.abs(coinbaseUnexplainedBtc) * btcPrice)} today) has no sale recorded, so it counts as a loss until it does.`
+                    : `You hold ${coinbaseUnexplainedBtc.toFixed(8)} BTC more than your purchase history accounts for, so it counts as pure gain here.` },
                 { key: "wallet", label: "₿ BTC Wallet", cardClass: "border-yellow-500/30", labelClass: "text-yellow-300", current: btcValue, afterTax: ledgerTax.afterTaxValue, costBasis: ledgerTax.costBasis, note: "real cost basis from your Coinbase + Ledger purchase history" },
               ];
               // Money from BTC that was sold counts as part of what the investment is "worth" (see btc-tax.ts COINBASE_SALES),
@@ -6769,9 +6775,10 @@ export default function Finances() {
                                 <span className={`font-semibold ${row.labelClass}`}>{row.label}</span>
                                 <span className="text-slate-400">invested {fmt(row.costBasis)}</span>
                                 <span className="text-slate-400">now {fmt(worth)}</span>
-                                <span className={gain >= 0 ? "text-green-400" : "text-red-400"}>{gain >= 0 ? "+" : "-"}{fmt(Math.abs(gain))} ({gain >= 0 ? "+" : ""}{pct.toFixed(1)}%)</span>
+                                <span className={gain >= 0 ? "text-green-400" : "text-red-400"}>{row.costBasis === 0 && worth === 0 ? "—" : `${gain >= 0 ? "+" : "-"}${fmt(Math.abs(gain))} (${gain >= 0 ? "+" : ""}${pct.toFixed(1)}%)`}</span>
                               </div>
                               {row.soldNote && <p className="text-[9px] text-slate-500 mt-0.5">{row.soldNote}. Holdings left: {fmt(row.current)}.</p>}
+                              {row.gapNote && <p data-testid="coinbase-gap-note" className="text-[9px] text-amber-300/80 mt-0.5">{row.gapNote}</p>}
                             </div>
                           );
                         })}

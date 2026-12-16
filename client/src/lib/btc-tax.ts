@@ -138,6 +138,17 @@ const byDate = (a: BtcLot, b: BtcLot) => a.date.localeCompare(b.date);
 const COINBASE_LOTS: BtcLot[] = [...COINBASE_AFTER_SALES.remaining, ...LEDGER_LOTS_BEFORE_TRANSFER].sort(byDate);
 const LEDGER_LOTS: BtcLot[] = [];
 
+/**
+ * The BTC the purchase history says Coinbase holds now, and exactly what it cost. Unlike the tax math below, this is never
+ * scaled to the holdings typed in, so "invested" only changes when a purchase or sale does.
+ */
+export function coinbaseHistoryHoldings(): { btc: number; costBasis: number } {
+  return {
+    btc: COINBASE_LOTS.reduce((sum, lot) => sum + lot.btc, 0),
+    costBasis: COINBASE_LOTS.reduce((sum, lot) => sum + lot.costBasis, 0),
+  };
+}
+
 const LTCG_RATE = 0.15;
 const ORDINARY_RATE = 0.24; // short-term gains taxed as ordinary income
 const ONE_YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;

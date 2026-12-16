@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COINBASE_SALES, coinbaseBtcTax, coinbaseSalesSummary, ledgerBtcTax } from "./btc-tax";
+import { readFileSync } from "node:fs";
+import { COINBASE_SALES, coinbaseBtcTax, coinbaseHistoryHoldings, coinbaseSalesSummary, ledgerBtcTax } from "./btc-tax";
 
 test("the sale brings in what Coinbase paid out and is costed from the oldest Coinbase lots first", () => {
   const s = coinbaseSalesSummary();
@@ -31,4 +32,24 @@ test("the Ledger has nothing left after the move", () => {
   const ledger = ledgerBtcTax(0, 51559);
   assert.equal(ledger.grossValue, 0);
   assert.equal(ledger.costBasis, 0);
+});
+
+test("invested is the exact cost of everything bought, held plus sold, and does not move with the holdings typed in", () => {
+  const history = coinbaseHistoryHoldings();
+  assert.ok(Math.abs(history.btc - (0.010246 + LEDGER_BTC)) < 1e-6, "what the purchases and the sale leave");
+  assert.ok(Math.abs(history.costBasis - (655.37 + LEDGER_COST)) < 0.01);
+  const invested = history.costBasis + coinbaseSalesSummary().costBasisSold;
+  assert.ok(Math.abs(invested - (191.13 + 3000 + 2000 + 5000 + 5000 + 7000 + 6000 + LEDGER_COST)) < 0.5, "every purchase in both wallets");
+  // The tax math scales its lots to the holdings, so it must not be what "invested" reads.
+  assert.ok(Math.abs(coinbaseBtcTax(0.81346271, 44465).costBasis - history.costBasis) > 5000);
+});
+
+test("Crypto Compare reads invested from the purchase history and says so when holdings and history disagree", () => {
+  const page = readFileSync(new URL("../pages/finances.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("costBasis: coinbaseHistory.costBasis + coinbaseSales.costBasisSold"));
+  assert.ok(!page.includes("costBasis: coinbaseTax.costBasis + coinbaseSales.costBasisSold"), "not the scaled figure");
+  assert.ok(page.includes("const coinbaseUnexplainedBtc = coinbaseBtcHoldings - coinbaseHistory.btc;"));
+  assert.ok(page.includes("has no sale recorded, so it counts as a loss until it does."));
+  assert.ok(page.includes('{row.gapNote && <p data-testid="coinbase-gap-note"'));
+  assert.ok(page.includes('row.costBasis === 0 && worth === 0 ? "—"'), "an empty wallet reads as a dash, not +— (+0.0%)");
 });
