@@ -58,13 +58,19 @@ const jumpLinks = [
 export function StrategyBriefing({ briefing: b, entry, onEdit }: { briefing: CommandBriefing; entry: CommandEntry; onEdit: () => void }) {
   const reduced = useReducedMotion();
   const gate = b.businesses.length ? b.principles.find(p => /nothing new/i.test(p)) : undefined;
+  const { creativeSprint, delegation, capitalLadder, compoundCycle, success } = b;
+  const hasCapital = !!capitalLadder?.length, hasLoop = !!compoundCycle?.length, hasSuccess = !!success?.length;
+  // Sections are numbered in the order they appear, so an entry that leaves some out has no gaps.
+  let sectionCount = 0;
+  const next = () => String(++sectionCount).padStart(2, "0");
+  const visibleJumps = jumpLinks.filter(([id]) => id === "cc-creative" ? !!creativeSprint : id === "cc-delegation" ? !!delegation : id === "cc-capital" ? hasCapital || hasLoop : id === "cc-success" ? hasSuccess : true);
   return <>
     <ReadingProgress />
     <Reveal><div className="cc-north"><p className="cc-kicker">Mission directive / north star</p><h3>{b.northStar}</h3><p className="cc-muted">{b.objective}</p></div></Reveal>
-    <nav className="cc-jump" aria-label="Jump to a section">{jumpLinks.map(([id, label]) => <button type="button" key={id} onClick={() => scrollToId(id, reduced)}>{label}</button>)}</nav>
+    <nav className="cc-jump" aria-label="Jump to a section">{visibleJumps.map(([id, label]) => <button type="button" key={id} onClick={() => scrollToId(id, reduced)}>{label}</button>)}</nav>
     {b.metrics.length > 0 && <><p className="cc-kicker" style={{ marginBottom: 12 }}>Planning targets · not measured results</p><div className="cc-metrics">{b.metrics.map((m, i) => <Reveal className="cc-metric" key={i} delay={i * 0.08}><span className="cc-kicker">{m.label}</span><strong><CountUp text={m.value} /></strong><p>{m.context}</p></Reveal>)}</div></>}
-    <div className="cc-two"><AttentionAllocation entry={entry} onEdit={onEdit} /><Section title="Operating principles" number="01" icon={<ShieldCheck />} id="cc-principles"><PrincipleCards items={b.principles} /></Section></div>
-    <Section title="Venture command map" number="02" icon={<GitBranch />} id="cc-ventures">
+    <div className="cc-two"><AttentionAllocation entry={entry} onEdit={onEdit} /><Section title="Operating principles" number={next()} icon={<ShieldCheck />} id="cc-principles"><PrincipleCards items={b.principles} /></Section></div>
+    <Section title="Venture command map" number={next()} icon={<GitBranch />} id="cc-ventures">
       <p className="cc-muted" style={{ marginBottom: 18 }}>Ventures grouped by the job each one does. Select one to jump to its detail.</p>
       <PortfolioBoard businesses={b.businesses} gate={gate} />
       <div className="cc-map-root"><span className="cc-kicker">Strategic objective</span><p>{b.objective}</p></div>
@@ -77,16 +83,16 @@ export function StrategyBriefing({ briefing: b, entry, onEdit }: { briefing: Com
         <details><summary>Open action sequence · {business.actions.length} steps</summary><Flow items={business.actions} /></details>
       </motion.article>)}</div>
     </Section>
-    <Section title="Creative sprint" number="03" icon={<Lightbulb />} id="cc-creative">
-      <div className="cc-decision" style={{ marginTop: 0, marginBottom: 18 }}><b>Planning budget · not spend to date</b>{b.creativeSprint.budget}</div>
-      <p className="cc-kicker" style={{ marginBottom: 8 }}>Deliverables</p><List items={b.creativeSprint.deliverables} />
+    {creativeSprint && <Section title="Creative sprint" number={next()} icon={<Lightbulb />} id="cc-creative">
+      <div className="cc-decision" style={{ marginTop: 0, marginBottom: 18 }}><b>Planning budget · not spend to date</b>{creativeSprint.budget}</div>
+      <p className="cc-kicker" style={{ marginBottom: 8 }}>Deliverables</p><List items={creativeSprint.deliverables} />
       <p className="cc-kicker" style={{ margin: "22px 0 10px" }}>Concepts to explore</p>
-      <ConceptGrid concepts={b.creativeSprint.concepts} avoid={b.creativeSprint.avoid} />
-    </Section>
-    <div className="cc-two"><Section title="Conversion pathway" number="04" icon={<Workflow />} id="cc-funnel"><p className="cc-muted" style={{ marginBottom: 18 }}>Decision sequence—not historical conversion measurements.</p><FunnelGraphic stages={b.funnel} /></Section>
-      <Section title="Signal → response" number="05" icon={<Activity />}><DiagnosticFlow items={b.diagnostics} /></Section></div>
-    <Section title="Founder’s responsibility matrix" number="06" icon={<Users />} id="cc-delegation"><div className="cc-two"><div><p className="cc-kicker">Own / highest leverage</p><List items={b.delegation.own} /></div><div><p className="cc-kicker">Delegate / release bandwidth</p><List items={b.delegation.delegate} /></div></div><div className="cc-two" style={{ marginTop: 22 }}><div><p className="cc-kicker">Learn / build judgment</p><List items={b.delegation.learn} /></div><div><p className="cc-kicker">Screening / decision criteria</p><List items={b.delegation.screening} /></div></div></Section>
-    <div className="cc-two" id="cc-capital"><Section title="Capital ladder" number="07" icon={<Layers3 />}><CapitalLadder steps={b.capitalLadder} /></Section><Section title="Compounding loop" number="08" icon={<Repeat2 />}><LoopDiagram steps={b.compoundCycle} /><Flow items={b.compoundCycle} /><div className="cc-decision"><b>Loop, not a one-off</b>Return to the first step with the lessons from the last.</div></Section></div>
-    <Section title="Definition of success" number="09" icon={<CheckCheck />} id="cc-success"><SuccessChecks items={b.success} /></Section>
+      <ConceptGrid concepts={creativeSprint.concepts} avoid={creativeSprint.avoid} />
+    </Section>}
+    <div className="cc-two"><Section title="Conversion pathway" number={next()} icon={<Workflow />} id="cc-funnel"><p className="cc-muted" style={{ marginBottom: 18 }}>Decision sequence—not historical conversion measurements.</p><FunnelGraphic stages={b.funnel} /></Section>
+      <Section title="Signal → response" number={next()} icon={<Activity />}><DiagnosticFlow items={b.diagnostics} /></Section></div>
+    {delegation && <Section title="Founder’s responsibility matrix" number={next()} icon={<Users />} id="cc-delegation"><div className="cc-two"><div><p className="cc-kicker">Own / highest leverage</p><List items={delegation.own} /></div><div><p className="cc-kicker">Delegate / release bandwidth</p><List items={delegation.delegate} /></div></div><div className="cc-two" style={{ marginTop: 22 }}><div><p className="cc-kicker">Learn / build judgment</p><List items={delegation.learn} /></div><div><p className="cc-kicker">Screening / decision criteria</p><List items={delegation.screening} /></div></div></Section>}
+    {(hasCapital || hasLoop) && <div className="cc-two" id="cc-capital">{hasCapital && <Section title="Capital ladder" number={next()} icon={<Layers3 />}><CapitalLadder steps={capitalLadder!} /></Section>}{hasLoop && <Section title="Compounding loop" number={next()} icon={<Repeat2 />}><LoopDiagram steps={compoundCycle!} /><Flow items={compoundCycle!} /><div className="cc-decision"><b>Loop, not a one-off</b>Return to the first step with the lessons from the last.</div></Section>}</div>}
+    {hasSuccess && <Section title="Definition of success" number={next()} icon={<CheckCheck />} id="cc-success"><SuccessChecks items={success!} /></Section>}
   </>;
 }

@@ -26,13 +26,14 @@ export type CommandBriefing = {
   principles: string[];
   metrics: { label: string; value: string; context: string }[];
   businesses: BusinessBranch[];
-  creativeSprint: { budget: string; deliverables: string[]; concepts: string[]; avoid: string[] };
+  // These sections can be left out of an entry; the page only shows the ones that are there.
+  creativeSprint?: { budget: string; deliverables: string[]; concepts: string[]; avoid: string[] };
   funnel: string[];
   diagnostics: { signal: string; interpretation: string }[];
-  delegation: { own: string[]; delegate: string[]; learn: string[]; screening: string[] };
-  capitalLadder: string[];
-  compoundCycle: string[];
-  success: string[];
+  delegation?: { own: string[]; delegate: string[]; learn: string[]; screening: string[] };
+  capitalLadder?: string[];
+  compoundCycle?: string[];
+  success?: string[];
 };
 export type CommandEntry = CommandEntryInput & {
   id: string; updatedAt: string; briefing?: CommandBriefing;
@@ -47,11 +48,11 @@ export const commandBriefingSchema: z.ZodType<CommandBriefing> = z.object({
     name: shortText, role: shortText, status: shortText, thesis: shortText,
     pros: textList, cons: textList, actions: textList, decision: shortText,
   })).max(20),
-  creativeSprint: z.object({ budget: shortText, deliverables: textList, concepts: textList, avoid: textList }),
+  creativeSprint: z.object({ budget: shortText, deliverables: textList, concepts: textList, avoid: textList }).optional(),
   funnel: textList,
   diagnostics: z.array(z.object({ signal: shortText, interpretation: shortText })).max(30),
-  delegation: z.object({ own: textList, delegate: textList, learn: textList, screening: textList }),
-  capitalLadder: textList, compoundCycle: textList, success: textList,
+  delegation: z.object({ own: textList, delegate: textList, learn: textList, screening: textList }).optional(),
+  capitalLadder: textList.optional(), compoundCycle: textList.optional(), success: textList.optional(),
 });
 export const commandImportSchema = z.object({
   format: z.literal("command-center/v1"),
