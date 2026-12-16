@@ -99,15 +99,24 @@ export function entryBlocks(entry: CommandEntry, onEdit: () => void, reduced: bo
       <PortfolioBoard businesses={b.businesses} />
       {entry.allocation.length > 0 && <AllocationSummary entry={entry} onEdit={onEdit} />}
       {b.objective && <div className="cc-map-root"><span className="cc-kicker">Strategic objective</span><p>{b.objective}</p></div>}
-      <div className="cc-map-branches">{b.businesses.map((business, i) => <motion.article className="cc-business" id={`cc-venture-${slug(business.name)}`} key={i}
-        initial={reduced ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
-        <div className="cc-business-title"><div><p className="cc-kicker">{business.role}</p><h4>{business.name}</h4></div><span className="cc-status">{business.status}</span></div>
-        <p className="cc-muted">{business.thesis}</p>
-        <div className="cc-two"><div><p className="cc-kicker">Pros / strategic upside</p><List items={business.pros} /></div><div><p className="cc-kicker">Cons / trade-offs</p><List items={business.cons} /></div></div>
-        <div className="cc-decision"><b>Decision gate</b>{business.decision}</div>
-        <details><summary>Open action sequence · {business.actions.length} steps</summary><Flow items={business.actions} /></details>
-      </motion.article>)}</div>
     </Section> });
+    // Each venture is its own block under the map, so it can be folded, moved, edited or deleted on its own.
+    const ventureSeen = new Map<string, number>();
+    b.businesses.forEach(business => {
+      const base = `cc-venture-${slug(business.name)}`;
+      const count = (ventureSeen.get(base) ?? 0) + 1;
+      ventureSeen.set(base, count);
+      const anchor = count > 1 ? `${base}-${count}` : base;
+      blocks.push({ id: anchor, label: business.name, render: () => <Section title={business.name} icon={<GitBranch />} id={anchor}>
+        <motion.div initial={reduced ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
+          <div className="cc-business-title"><p className="cc-kicker">{business.role}</p><span className="cc-status">{business.status}</span></div>
+          <p className="cc-muted">{business.thesis}</p>
+          <div className="cc-venture"><div className="cc-two"><div><p className="cc-kicker">Pros / strategic upside</p><List items={business.pros} /></div><div><p className="cc-kicker">Cons / trade-offs</p><List items={business.cons} /></div></div>
+            <div className="cc-decision"><b>Decision gate</b>{business.decision}</div>
+            <details><summary>Open action sequence · {business.actions.length} steps</summary><Flow items={business.actions} /></details></div>
+        </motion.div>
+      </Section> });
+    });
     const seen = new Map<string, number>();
     (b.logs ?? []).forEach(log => {
       const base = `cc-log-${slug(log.title)}`;

@@ -92,7 +92,7 @@ const noMission = { ...trimmed, northStar: undefined, objective: undefined } as 
 
 test("every section is a block with a drag grip, in the default order, ending with the private notes", () => {
   const html = render(full, { notes: "My notes" });
-  assert.deepEqual(blockIds(html), ["north", "principles", "ventures", "creative", "funnel", "diagnostics", "delegation", "capital", "loop", "success", "notes"]);
+  assert.deepEqual(blockIds(html), ["north", "principles", "ventures", "cc-venture-example", "creative", "funnel", "diagnostics", "delegation", "capital", "loop", "success", "notes"]);
   assert.equal(blockIds(html).at(-1), "notes", "the notes are a block too, and last by default");
   assert.equal((html.match(/class="cc-grip"/g) ?? []).length, blockIds(html).length, "a grip on every block");
   assert.ok(html.includes('aria-label="Drag to move Operating principles"') && html.includes('data-testid="cc-rearrange"'));
@@ -102,8 +102,8 @@ test("every section is a block with a drag grip, in the default order, ending wi
 
 test("a saved order puts the sections where they were left, and the numbering follows what is shown", () => {
   const html = render(noMission, { layout: ["diagnostics", "notes", "ventures", "funnel", "principles"] });
-  assert.deepEqual(blockIds(html), ["diagnostics", "notes", "ventures", "funnel", "principles"]);
-  assert.deepEqual(titles(html), ["Signal → response", "Private field notes", "Venture command map", "Conversion pathway", "Operating principles"]);
+  assert.deepEqual(blockIds(html), ["diagnostics", "notes", "ventures", "cc-venture-example", "funnel", "principles"]);
+  assert.deepEqual(titles(html), ["Signal → response", "Private field notes", "Venture command map", "Example", "Conversion pathway", "Operating principles"]);
   const numbered = Array.from(html.matchAll(/<h3>([^<]+)<\/h3><span class="cc-section-number">(\d+)<\/span>/g), (m) => [m[1], m[2]]);
   assert.deepEqual(numbered, [["Signal → response", "01"], ["Venture command map", "02"], ["Conversion pathway", "03"], ["Operating principles", "04"]]);
   assert.ok(html.includes("cc-reset-order"), "a changed order can be reset");
@@ -111,7 +111,7 @@ test("a saved order puts the sections where they were left, and the numbering fo
 
 test("sections the saved order does not know about are not lost, and ones it names that are gone are ignored", () => {
   const html = render(noMission, { layout: ["success", "funnel", "principles", "gone"] });
-  assert.deepEqual(blockIds(html), ["funnel", "diagnostics", "notes", "principles", "ventures"], "each new one lands after the section that precedes it by default");
+  assert.deepEqual(blockIds(html), ["funnel", "diagnostics", "notes", "principles", "ventures", "cc-venture-example"], "each new one lands after the section that precedes it by default");
 });
 
 test("a saved order that still names the old attention block is not broken by it", () => {
@@ -344,4 +344,20 @@ test("a log's groups sit in two condensed columns, stacking on a narrow screen",
   assert.ok(css.includes(".cc-log-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }"));
   assert.ok(css.includes(".cc-log-groups .cc-business { margin:0; padding:12px 14px; }") && css.includes(".cc-log-groups .cc-business h4 { font-size:20px;"), "tighter cards and titles");
   assert.ok(css.includes("@media (max-width:900px) { .cc-log-groups { grid-template-columns:1fr; } }"));
+});
+
+test("each venture is its own block under the map, so it folds, moves, edits and deletes on its own", () => {
+  const venture = (name: string, status: string) => ({ name, role: "Role", status, thesis: "Thesis", pros: ["P"], cons: ["C"], actions: ["A"], decision: "D" });
+  const businesses = [venture("Apple", "Primary"), venture("MailWisp", "Secondary"), venture("GPR", "Backup")];
+  const html = render({ ...noMission, businesses });
+  assert.deepEqual(blockIds(html).slice(0, 5), ["principles", "ventures", "cc-venture-apple", "cc-venture-mailwisp", "cc-venture-gpr"]);
+  const map = html.slice(html.indexOf('data-block="ventures"'), html.indexOf('data-block="cc-venture-apple"'));
+  assert.ok(map.includes("cc-lane") && !map.includes("Decision gate"), "the map keeps the lanes and donut; the detail is not in it");
+  assert.ok(html.includes('id="cc-venture-apple"') && html.includes('aria-label="Collapse Apple"') && html.includes('aria-label="Drag to move GPR"'));
+  const folded = render({ ...noMission, businesses }, { collapsed: ["cc-venture-mailwisp"] });
+  assert.match(folded, /data-block="cc-venture-mailwisp" class="[^"]*cc-collapsed/);
+  assert.doesNotMatch(folded, /data-block="cc-venture-apple" class="[^"]*cc-collapsed/);
+  const deleted = render({ ...noMission, businesses }, { recycledSections: ["cc-venture-apple"] });
+  assert.ok(!blockIds(deleted).includes("cc-venture-apple") && blockIds(deleted).includes("cc-venture-gpr") && blockIds(deleted).includes("ventures"));
+  assert.deepEqual(numbers(html).filter(n => /^\d+$/.test(n)), ["01", "02", "03", "04"], "principles, map, funnel and signals are numbered; the ventures are not");
 });
