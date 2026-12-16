@@ -213,10 +213,29 @@ test("a folded section keeps its heading in the page, so it can still be found, 
   assert.ok(css.includes(".cc-block.cc-collapsed > .cc-panel > :not(.cc-section-heading) { display:none; }"));
 });
 
+test("tapping a section's grip opens a pen and trash menu for the entry, closed until then", () => {
+  const html = render(noMission);
+  assert.ok(html.includes('aria-haspopup="menu"') && html.includes('aria-expanded="false"'));
+  assert.ok(!html.includes('role="menu"') && !html.includes("cc-grip-menu"), "nothing is open on load");
+  const board = readFileSync(new URL("./entry-board.tsx", import.meta.url), "utf8");
+  assert.ok(board.includes("onClick={() => setMenuId(current => current === block.id ? null : block.id)}"));
+  assert.ok(board.includes('aria-label="Edit entry"') && board.includes('aria-label="Delete entry"') && board.includes("<Pencil") && board.includes("<Trash2"));
+  assert.ok(board.includes('e.key === "Escape"') && board.includes('closest?.(".cc-grip-menu, .cc-grip")'), "closes on Escape or a tap elsewhere");
+});
+
+test("editing or deleting an entry offers a 15 second Undo toast that puts the entry back exactly, and delete no longer asks first", () => {
+  const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("duration: 15000") && page.includes('<ToastAction altText="Undo"'));
+  assert.ok(page.includes('offerUndo("Entry deleted", entry)') && page.includes('offerUndo("Entry updated", before)'));
+  assert.ok(page.includes("restore.mutateAsync(previous)") && !page.includes("AlertDialog"));
+  const hook = readFileSync(new URL("./use-command-entries.ts", import.meta.url), "utf8");
+  assert.ok(hook.includes('apiRequest("PUT", `/api/command-center/${encodeURIComponent(entry.id)}/restore`, entry)'));
+});
+
 test("the page shows the board for the entry on screen and saves its order on its own route, not with the entry text", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const page = read("../../pages/command-center.tsx");
-  assert.ok(page.includes("<EntryBoard entry={selected} onEdit={() => openEditor(selected)} onLayoutChange={(id, view) => layout.mutate({ id, ...view })} />"));
+  assert.ok(page.includes("<EntryBoard entry={selected} onEdit={() => openEditor(selected)} onDelete={() => void deleteEntry(selected)} onLayoutChange={(id, view) => layout.mutate({ id, ...view })} />"));
   assert.ok(page.indexOf("<motion.article key={selected.id}") < page.indexOf("<EntryBoard"), "the board is keyed by the entry, so each entry starts from its own saved order");
   const hook = read("./use-command-entries.ts");
   assert.ok(hook.includes("`/api/command-center/${encodeURIComponent(id)}/layout`") && hook.includes("{ layout, collapsed }"));

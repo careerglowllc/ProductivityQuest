@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, GripVertical } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, GripVertical, Pencil, Trash2 } from "lucide-react";
 import type { CommandEntry } from "@shared/command-center";
 import { blockSpans, moveBlock, resolveBlockOrder, sameOrder } from "@/lib/command-block-order";
 import { ReadingProgress, entryBlocks } from "./briefing";
@@ -10,7 +10,7 @@ import { scrollToId } from "./briefing-visuals";
 // and fold any section down to its heading. Order and folded sections belong to the entry and are saved on their own,
 // a moment after the last change.
 export type BoardView = { layout: string[]; collapsed: string[] };
-export function EntryBoard({ entry, onEdit, onLayoutChange }: { entry: CommandEntry; onEdit: () => void; onLayoutChange?: (id: string, view: BoardView) => void }) {
+export function EntryBoard({ entry, onEdit, onDelete, onLayoutChange }: { entry: CommandEntry; onEdit: () => void; onDelete?: () => void; onLayoutChange?: (id: string, view: BoardView) => void }) {
   const reduced = useReducedMotion();
   const blocks = entryBlocks(entry, onEdit, reduced);
   const defaults = blocks.map(block => block.id);
@@ -20,6 +20,16 @@ export function EntryBoard({ entry, onEdit, onLayoutChange }: { entry: CommandEn
   const [overId, setOverId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const dragFrom = useRef<string | null>(null);
+  // Tapping a section's grip opens its edit / delete menu; it closes on a tap elsewhere or Escape.
+  const [menuId, setMenuId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!menuId) return;
+    const close = (e: Event) => { if (!(e.target as Element).closest?.(".cc-grip-menu, .cc-grip")) setMenuId(null); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuId(null); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
+  }, [menuId]);
 
   const order = resolveBlockOrder(saved, defaults);
   const byId = new Map(blocks.map(block => [block.id, block]));
@@ -95,8 +105,10 @@ export function EntryBoard({ entry, onEdit, onLayoutChange }: { entry: CommandEn
             <button type="button" className="cc-fold" aria-expanded={!folded} aria-label={`${folded ? "Expand" : "Collapse"} ${block.label}`} title={folded ? "Expand" : "Collapse"} onClick={() => toggle(block.id)}>
               {folded ? <ChevronsUpDown aria-hidden size={15} /> : <ChevronsDownUp aria-hidden size={15} />}
             </button>
-            <button type="button" className="cc-grip" draggable aria-label={`Drag to move ${block.label}`} title="Drag to rearrange"
+            <button type="button" className="cc-grip" draggable aria-label={`Drag to move ${block.label}`} aria-haspopup="menu" aria-expanded={menuId === block.id} title="Drag to rearrange, tap for edit and delete"
+              onClick={() => setMenuId(current => current === block.id ? null : block.id)}
               onDragStart={e => {
+                setMenuId(null);
                 dragFrom.current = block.id; setDraggingId(block.id);
                 e.dataTransfer.effectAllowed = "move";
                 e.dataTransfer.setData("text/plain", block.id);
@@ -106,6 +118,10 @@ export function EntryBoard({ entry, onEdit, onLayoutChange }: { entry: CommandEn
               onDragEnd={endDrag}>
               <GripVertical aria-hidden size={15} /><GripVertical aria-hidden size={15} style={{ marginLeft: -9 }} />
             </button>
+            {menuId === block.id && <div className="cc-grip-menu" role="menu">
+              <button type="button" role="menuitem" aria-label="Edit entry" title="Edit entry" onClick={() => { setMenuId(null); onEdit(); }}><Pencil aria-hidden size={15} /></button>
+              {onDelete && <button type="button" role="menuitem" className="danger" aria-label="Delete entry" title="Delete entry" onClick={() => { setMenuId(null); onDelete(); }}><Trash2 aria-hidden size={15} /></button>}
+            </div>}
           </div>
           {block.render(number)}
         </div>;

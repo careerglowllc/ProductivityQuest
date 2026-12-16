@@ -32,6 +32,11 @@ export const commandStore: CommandStore = {
       .where(scoped(userId, entry.id)).returning({ id: userKv.id });
     return result.length > 0;
   },
+  async restore(userId, entry) {
+    const value = JSON.stringify(entry);
+    await db.insert(userKv).values({ userId, key: COMMAND_KEY_PREFIX + entry.id, value })
+      .onConflictDoUpdate({ target: [userKv.userId, userKv.key], set: { value, updatedAt: new Date() } });
+  },
   async remove(userId, id) {
     // Keep a tombstone so the dated briefing is never re-seeded after deletion.
     const result = await db.update(userKv).set({ value: deleted, updatedAt: new Date() })

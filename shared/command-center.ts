@@ -82,3 +82,7 @@ export const commandImportSchema = z.object({
     briefing: commandBriefingSchema.optional(),
   }),
 });
+// An entry exactly as it was, put back by Undo after an edit or a delete.
+export const commandRestoreSchema = commandImportSchema.shape.entry.extend({
+  updatedAt: z.string().max(40), layout: blockIds.optional(), collapsed: blockIds.optional(),
+});

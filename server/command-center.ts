@@ -1,6 +1,6 @@
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
-import { commandEntryInput, commandImportSchema, commandLayoutInput, type CommandEntry } from "../shared/command-center";
+import { commandEntryInput, commandImportSchema, commandLayoutInput, commandRestoreSchema, type CommandEntry } from "../shared/command-center";
 
 export interface CommandStore {
   email(userId: string): Promise<string | undefined>;
@@ -9,6 +9,8 @@ export interface CommandStore {
   insertOnce(userId: string, entry: CommandEntry): Promise<boolean>;
   update(userId: string, entry: CommandEntry): Promise<boolean>;
   remove(userId: string, id: string): Promise<boolean>;
+  // Writes the entry as given, over a live copy or a deletion tombstone.
+  restore(userId: string, entry: CommandEntry): Promise<void>;
 }
 
 export function registerCommandCenter(app: Express, auth: RequestHandler, store: CommandStore) {
@@ -80,6 +82,16 @@ export function registerCommandCenter(app: Express, auth: RequestHandler, store:
       res.json(entry);
     } catch {
       res.status(500).json({ message: "Could not update your entry. Please retry." });
+    }
+  });
+  app.put("/api/command-center/:id/restore", auth, async (req, res) => {
+    const parsed = commandRestoreSchema.safeParse(req.body);
+    if (!parsed.success || parsed.data.id !== req.params.id) return res.status(400).json({ message: "Invalid entry to restore." });
+    try {
+      await store.restore(req.session.userId!, parsed.data);
+      res.json(parsed.data);
+    } catch {
+      res.status(500).json({ message: "Could not undo that. Please retry." });
     }
   });
   app.delete("/api/command-center/:id", auth, async (req, res) => {

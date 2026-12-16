@@ -39,6 +39,7 @@ test("Command Center: private import, persistent edits, validation, CRUD and del
       if (!records.get(key(user, id))) return false;
       records.set(key(user, id), null); return true;
     },
+    restore: async (user, entry) => { records.set(key(user, entry.id), structuredClone(entry)); },
   };
   const app = express();
   app.use(express.json());
@@ -112,8 +113,21 @@ test("Command Center: private import, persistent edits, validation, CRUD and del
       assert.equal((await call("owner", "DELETE", `/${created.id}`)).status, 404);
       assert.equal((await call("other", "DELETE", `/${created.id}`)).status, 204);
     }
+    const snapshot = (await (await call("owner")).json())[0] as CommandEntry;
     assert.equal((await call("owner", "DELETE", `/${seed.id}`)).status, 204);
     assert.equal((await call("owner", "POST", "/import", importBody)).status, 409);
+    assert.deepEqual(await (await call("owner")).json(), []);
+    // Undo puts an entry back exactly as it was, over its deletion tombstone or over a newer edit, and only in the caller's own account.
+    assert.equal((await call("", "PUT", `/${seed.id}/restore`, snapshot)).status, 401);
+    assert.equal((await call("owner", "PUT", "/another-id/restore", snapshot)).status, 400);
+    assert.equal((await call("owner", "PUT", `/${seed.id}/restore`, { ...snapshot, title: "" })).status, 400);
+    assert.equal((await call("owner", "PUT", `/${seed.id}/restore`, snapshot)).status, 200);
+    assert.deepEqual(await (await call("owner")).json(), [snapshot]);
+    assert.deepEqual(await (await call("other")).json(), [], "another account sees nothing of it");
+    assert.equal((await call("owner", "PATCH", `/${seed.id}`, { ...snapshot, title: "Edited again" })).status, 200);
+    assert.equal((await call("owner", "PUT", `/${seed.id}/restore`, snapshot)).status, 200);
+    assert.deepEqual(await (await call("owner")).json(), [snapshot], "undoing an edit restores the title, date and the order it had");
+    assert.equal((await call("owner", "DELETE", `/${seed.id}`)).status, 204);
     assert.deepEqual(await (await call("owner")).json(), []);
     assert.deepEqual(await (await call("other")).json(), []);
   } finally {

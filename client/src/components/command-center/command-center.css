@@ -203,6 +203,9 @@
 .cc-block-tools .cc-grip:active { cursor:grabbing; }
 .cc-block:hover .cc-grip, .cc-block-tools .cc-grip:focus-visible { opacity:1; }
 .cc-block-tools .cc-fold { opacity:.55; }
+.cc-grip-menu { position:absolute; top:calc(100% + 4px); right:0; display:flex; gap:2px; padding:3px; border:1px solid var(--cc-line); border-radius:6px; background:var(--cc-panel); box-shadow:0 8px 22px rgba(0,0,0,.28); }
+.cc-block-tools .cc-grip-menu button { opacity:1; color:var(--cc-ink); }
+.cc-block-tools .cc-grip-menu .danger:hover:not(:disabled) { color:var(--cc-danger); border-color:var(--cc-danger); }
 .cc-block:hover .cc-fold, .cc-block-tools .cc-fold:focus-visible { opacity:1; }
 .cc-block .cc-section-heading { padding-right:76px; }
 .cc-board.arranging .cc-section-heading { padding-right:132px; }
