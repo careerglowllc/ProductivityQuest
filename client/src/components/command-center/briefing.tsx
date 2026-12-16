@@ -107,8 +107,8 @@ export function entryBlocks(entry: CommandEntry, onEdit: () => void, reduced: bo
       <p className="cc-kicker" style={{ margin: "22px 0 10px" }}>Concepts to explore</p>
       <ConceptGrid concepts={creativeSprint.concepts} avoid={creativeSprint.avoid} />
     </Section> });
-    blocks.push({ id: "funnel", label: "Conversion pathway", half: true, numbered: true, jump: { anchor: "cc-funnel", label: "Funnel" }, render: n => <Section title="Conversion pathway" number={n} icon={<Workflow />} id="cc-funnel"><p className="cc-muted" style={{ marginBottom: 18 }}>Decision sequence—not historical conversion measurements.</p><FunnelGraphic stages={b.funnel} /></Section> });
-    blocks.push({ id: "diagnostics", label: "Signal → response", half: true, numbered: true, render: n => <Section title="Signal → response" number={n} icon={<Activity />}><DiagnosticFlow items={b.diagnostics} /></Section> });
+    if (b.funnel.length > 0) blocks.push({ id: "funnel", label: "Conversion pathway", half: true, numbered: true, jump: { anchor: "cc-funnel", label: "Funnel" }, render: n => <Section title="Conversion pathway" number={n} icon={<Workflow />} id="cc-funnel"><p className="cc-muted" style={{ marginBottom: 18 }}>Decision sequence—not historical conversion measurements.</p><FunnelGraphic stages={b.funnel} /></Section> });
+    if (b.diagnostics.length > 0) blocks.push({ id: "diagnostics", label: "Signal → response", half: true, numbered: true, render: n => <Section title="Signal → response" number={n} icon={<Activity />}><DiagnosticFlow items={b.diagnostics} /></Section> });
     if (delegation) blocks.push({ id: "delegation", label: "Founder’s responsibility matrix", numbered: true, jump: { anchor: "cc-delegation", label: "Delegation" }, render: n => <Section title="Founder’s responsibility matrix" number={n} icon={<Users />} id="cc-delegation"><div className="cc-two"><div><p className="cc-kicker">Own / highest leverage</p><List items={delegation.own} /></div><div><p className="cc-kicker">Delegate / release bandwidth</p><List items={delegation.delegate} /></div></div><div className="cc-two" style={{ marginTop: 22 }}><div><p className="cc-kicker">Learn / build judgment</p><List items={delegation.learn} /></div><div><p className="cc-kicker">Screening / decision criteria</p><List items={delegation.screening} /></div></div></Section> });
     // One "Capital" jump link serves the pair, so it points at whichever of the two is there first.
     if (hasCapital) blocks.push({ id: "capital", label: "Capital ladder", half: true, numbered: true, jump: { anchor: "cc-capital", label: "Capital" }, render: n => <Section title="Capital ladder" number={n} icon={<Layers3 />} id="cc-capital"><CapitalLadder steps={capitalLadder!} /></Section> });
@@ -117,6 +117,6 @@ export function entryBlocks(entry: CommandEntry, onEdit: () => void, reduced: bo
   } else {
     blocks.push({ id: "attention", label: "Attention allocation", render: () => <AttentionAllocation entry={entry} onEdit={onEdit} /> });
   }
-  blocks.push({ id: "notes", label: "Private field notes", render: () => <Section title="Private field notes" icon={<Pencil />}><p className="cc-notes">{entry.notes || "No notes added to this entry."}</p></Section> });
+  if (entry.notes.trim()) blocks.push({ id: "notes", label: "Private field notes", render: () => <Section title="Private field notes" icon={<Pencil />}><p className="cc-notes">{entry.notes}</p></Section> });
   return blocks;
 }

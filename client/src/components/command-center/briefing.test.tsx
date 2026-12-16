@@ -15,7 +15,7 @@ const full: CommandBriefing = {
 };
 const { creativeSprint: _s, delegation: _d, capitalLadder: _l, compoundCycle: _c, success: _o, ...trimmed } = full;
 const entry = (briefing: CommandBriefing, extra: Partial<CommandEntry> = {}): CommandEntry => ({
-  id: "finance-2026-12-16", category: "finance", title: "Strategy", date: "2026-12-16", notes: "", allocation: [], updatedAt: "2026-12-16T00:00:00.000Z", briefing, ...extra,
+  id: "finance-2026-12-16", category: "finance", title: "Strategy", date: "2026-12-16", notes: "Notes", allocation: [], updatedAt: "2026-12-16T00:00:00.000Z", briefing, ...extra,
 });
 const render = (briefing: CommandBriefing, extra: Partial<CommandEntry> = {}) => renderToStaticMarkup(<EntryBoard entry={entry(briefing, extra)} onEdit={() => {}} />);
 const numbers = (html: string) => Array.from(html.matchAll(/class="cc-section-number">([^<]+)</g), (m) => m[1]);
@@ -136,6 +136,30 @@ test("the mission block shows only while the briefing has a north star or object
 test("two logs with the same title get their own ids", () => {
   const html = render({ ...trimmed, logs: [log, { ...log }] } as CommandBriefing);
   assert.ok(blockIds(html).includes("cc-log-example-track") && blockIds(html).includes("cc-log-example-track-2"));
+});
+
+test("a section with nothing in it is not shown: no signal responses, no funnel steps, no notes", () => {
+  const emptied = render({ ...noMission, diagnostics: [] }, { notes: "" });
+  assert.ok(!blockIds(emptied).includes("diagnostics") && !blockIds(emptied).includes("notes"));
+  assert.ok(!emptied.includes("Signal → response") && !emptied.includes("Private field notes") && !emptied.includes("No notes added"));
+  assert.ok(blockIds(emptied).includes("funnel"), "the conversion pathway stays");
+  const noFunnel = render({ ...noMission, funnel: [] });
+  assert.ok(!blockIds(noFunnel).includes("funnel") && !noFunnel.includes("Conversion pathway"));
+  assert.ok(render(noMission, { notes: "Something" }).includes("Private field notes"), "notes show as soon as there are some");
+});
+
+test("with the signal section gone the conversion pathway is no longer left half-width, and numbering has no gap", () => {
+  const html = render({ ...noMission, diagnostics: [] }, { notes: "" });
+  assert.match(html, /data-block="funnel" class="cc-block cc-block-full/);
+  const numbered = Array.from(html.matchAll(/<h3>([^<]+)<\/h3><span class="cc-section-number">(\d+)<\/span>/g), (m) => [m[1], m[2]]);
+  assert.deepEqual(numbered, [["Operating principles", "01"], ["Venture command map", "02"], ["Conversion pathway", "03"]]);
+});
+
+test("the conversion pathway shows whatever steps the entry gives it, in order", () => {
+  const html = render({ ...noMission, funnel: ["Lay the foundation", "Learn the material", "Drive the flagship project", "Decision"] });
+  const steps = html.slice(html.indexOf('aria-label="Conversion pathway, first stage to last"'));
+  const order = ["Lay the foundation", "Learn the material", "Drive the flagship project", "Decision"].map((s) => steps.indexOf(s));
+  assert.ok(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1])));
 });
 
 test("the page shows the board for the entry on screen and saves its order on its own route, not with the entry text", () => {
