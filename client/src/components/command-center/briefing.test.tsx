@@ -264,3 +264,8 @@ test("the page shows the board for the entry on screen and saves its order on it
   const board = read("./entry-board.tsx");
   assert.ok(board.includes("draggable") && board.includes("onDragStart") && board.includes("onDrop") && board.includes("aria-label={`Move ${block.label} up`}"), "drag on desktop, arrows for touch");
 });
+
+test("the Financial strategy category uses a dollar sign icon", () => {
+  const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes('code: "01 / CAPITAL", icon: DollarSign }') && !page.includes("Wallet"));
+});

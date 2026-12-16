@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Brain, Check, Compass, Dumbbell, HeartHandshake, LockKeyhole, Pencil, Plus, Radar, RefreshCw, Trash2, Wallet } from "lucide-react";
+import { Brain, Check, Compass, DollarSign, Dumbbell, HeartHandshake, LockKeyhole, Pencil, Plus, Radar, RefreshCw, Trash2 } from "lucide-react";
 import { ToastAction } from "@/components/ui/toast";
 import { useToast } from "@/hooks/use-toast";
 import { useCommandEntries } from "@/components/command-center/use-command-entries";
@@ -13,7 +13,7 @@ import { categoryCounts, categoryFor, dayEntries, entryDates } from "@/lib/comma
 import "@/components/command-center/command-center.css";
 
 const categories = [
-  { id: "finance", label: commandCategoryLabels.finance, code: "01 / CAPITAL", icon: Wallet },
+  { id: "finance", label: commandCategoryLabels.finance, code: "01 / CAPITAL", icon: DollarSign },
   { id: "mental-health", label: commandCategoryLabels["mental-health"], code: "02 / CLARITY", icon: Brain },
   { id: "fitness", label: commandCategoryLabels.fitness, code: "03 / CAPACITY", icon: Dumbbell },
   { id: "relationships", label: commandCategoryLabels.relationships, code: "04 / CONNECTION", icon: HeartHandshake },
