@@ -243,3 +243,17 @@ test("EggHead - Sando Café is seeded for the South Bay, listed under Bay Area, 
   assert.ok(bayArea.includes('"south bay"'), "the South Bay counts as the Bay Area, so the entry is not filed under Other");
   assert.ok(Number(food.match(/food-cities-seed-v(\d+)/)?.[1]) >= 27, "seed version bumped");
 });
+
+test("Nancy's Kitchen is seeded in Austin as Vietnamese, with the ratings given and a bumped seed version", () => {
+  const food = readFileSync(new URL("../pages/food-in-cities.tsx", import.meta.url), "utf8");
+  const start = food.indexOf('id: "food-nancys-kitchen-austin"');
+  assert.notEqual(start, -1, "Nancy's Kitchen is seeded");
+  const block = food.slice(start, food.indexOf("\n  },", start));
+  assert.match(block, /name: "Nancy's Kitchen"/);
+  assert.match(block, /city: "Austin, TX"/);
+  assert.match(block, /tags: \["Vietnamese"\]/);
+  assert.match(block, /stars: \{ food: 4, ambience: 2, price: 4\.5 \}/);
+  assert.equal(Number(block.match(/overallRating: ([\d.]+)/)?.[1]), 4.2);
+  assert.match(block, /thoughts: "Really good taste for really good value\."/);
+  assert.ok(Number(food.match(/food-cities-seed-v(\d+)/)?.[1]) >= 28, "seed version bumped");
+});

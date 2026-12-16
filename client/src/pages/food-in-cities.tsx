@@ -863,9 +863,21 @@ const SEED_ENTRIES: FoodEntry[] = [
     createdAt: "2026-11-02T00:00:00.000Z",
     updatedAt: "2026-11-02T00:00:00.000Z",
   },
+  {
+    id: "food-nancys-kitchen-austin",
+    name: "Nancy's Kitchen",
+    city: "Austin, TX",
+    overallRating: 4.2,
+    stars: { food: 4, ambience: 2, price: 4.5 },
+    thoughts: "Really good taste for really good value.",
+    tags: ["Vietnamese"],
+    visitedAt: "",
+    createdAt: "2026-12-16T00:00:00.000Z",
+    updatedAt: "2026-12-16T00:00:00.000Z",
+  },
 ];
 
-const SEED_KEY = "food-cities-seed-v27";
+const SEED_KEY = "food-cities-seed-v28";
 const PATCH_KEY = "food-cities-patch-v3";
 const PATCH_IDS = ["food-oakhouse-auburn", "food-north-fork-chai-newcastle", "food-philz-coffee-cupertino", "food-la-la-land-austin", "food-merit-coffee-austin"];
 
