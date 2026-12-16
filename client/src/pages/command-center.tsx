@@ -29,7 +29,7 @@ export default function CommandCenter() {
   const [editor, setEditor] = useState<{ entry?: CommandEntry; date?: string } | null>(null);
   const [notice, setNotice] = useState("");
   const [binOpen, setBinOpen] = useState(false);
-  const [overviewOpen, setOverviewOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(true);
   // The log is the dates that have entries; a date holds up to four categories, one tab each.
   const all = entries.data ?? [];
   const dates = entryDates(all);

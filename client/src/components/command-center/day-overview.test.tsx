@@ -57,3 +57,10 @@ test("the Overview button sits full width above the category tabs and opens the 
   assert.ok(page.includes("category === c.id && !overviewOpen"), "no tab looks selected while the Overview is open");
   assert.ok(read("./command-center.css").includes(".cc-overview-button { display:flex; align-items:center; gap:14px; width:100%;"), "all the way across");
 });
+
+test("the Command Center opens on the latest date's Overview", () => {
+  const page = read("../../pages/command-center.tsx");
+  assert.ok(page.includes("const [overviewOpen, setOverviewOpen] = useState(true);"), "the Overview is the first tab");
+  assert.ok(page.includes("const activeDate = date && dates.includes(date) ? date : dates[0];"), "dates are newest first, so the latest one");
+  assert.ok(page.includes("setOverviewOpen(false); setEditor({ entry, date: forDate })") && page.includes("setSelectedId(entry.id); setEditor(null); setBinOpen(false); setOverviewOpen(false);"), "writing or showing an entry still leaves the Overview");
+});
