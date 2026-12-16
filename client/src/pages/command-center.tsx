@@ -6,14 +6,15 @@ import { useCommandEntries } from "@/components/command-center/use-command-entri
 import { AttentionAllocation, Section, StrategyBriefing } from "@/components/command-center/briefing";
 import { EntryForm } from "@/components/command-center/entry-form";
 import { ImportBriefing } from "@/components/command-center/import-briefing";
-import type { CommandEntry, CommandEntryInput } from "@shared/command-center";
+import { ExportMenu } from "@/components/command-center/export-menu";
+import { commandCategoryLabels, type CommandEntry, type CommandEntryInput } from "@shared/command-center";
 import "@/components/command-center/command-center.css";
 
 const categories = [
-  { id: "finance", label: "Financial strategy", code: "01 / CAPITAL", icon: Wallet },
-  { id: "mental-health", label: "Mental health", code: "02 / CLARITY", icon: Brain },
-  { id: "fitness", label: "Physical fitness", code: "03 / CAPACITY", icon: Dumbbell },
-  { id: "relationships", label: "Relationships", code: "04 / CONNECTION", icon: HeartHandshake },
+  { id: "finance", label: commandCategoryLabels.finance, code: "01 / CAPITAL", icon: Wallet },
+  { id: "mental-health", label: commandCategoryLabels["mental-health"], code: "02 / CLARITY", icon: Brain },
+  { id: "fitness", label: commandCategoryLabels.fitness, code: "03 / CAPACITY", icon: Dumbbell },
+  { id: "relationships", label: commandCategoryLabels.relationships, code: "04 / CONNECTION", icon: HeartHandshake },
 ] as const;
 function formatDate(date: string) {
   return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
@@ -39,7 +40,7 @@ export default function CommandCenter() {
   };
   return <div className="command-center"><main className="cc-wrap">
     <div className="cc-topline cc-kicker"><span><Radar size={15} />Star command / personal strategy</span><span><LockKeyhole size={12} /><span className="cc-secondary-label">Private strategy journal</span></span></div>
-    <header className="cc-hero"><div><p className="cc-kicker">Your attention is the scarce resource.</p><h1>Command Center</h1><p className="cc-muted">Step above the day-to-day. Debrief the decisions, trade-offs, and next moves that shape your macro goals.</p></div><button className="cc-button primary" onClick={() => openEditor()}><Plus size={16} />New strategy entry</button></header>
+    <header className="cc-hero"><div><p className="cc-kicker">Your attention is the scarce resource.</p><h1>Command Center</h1><p className="cc-muted">Step above the day-to-day. Debrief the decisions, trade-offs, and next moves that shape your macro goals.</p></div><div className="cc-actions"><ExportMenu entries={entries.data ?? []} selected={editor ? undefined : selected} /><button className="cc-button primary" onClick={() => openEditor()}><Plus size={16} />New strategy entry</button></div></header>
     <div className="cc-actions" style={{ marginBottom: 20 }}><ImportBriefing onImported={entry => { setCategory(entry.category); setSelectedId(entry.id); setEditor(null); setNotice("Private briefing imported."); }} /></div>
     <nav className="cc-categories" aria-label="Strategy categories">{categories.map(c => <button key={c.id} className={`cc-category ${category === c.id ? "active" : ""}`} aria-pressed={category === c.id} onClick={() => { setCategory(c.id); setSelectedId(null); setEditor(null); setNotice(""); }}><c.icon size={21} strokeWidth={1.5} /><span>{c.label}<small>{c.code}</small></span></button>)}</nav>
     {notice && <div className="cc-toast" role="status"><Check size={14} style={{ display: "inline", marginRight: 8 }} />{notice}</div>}

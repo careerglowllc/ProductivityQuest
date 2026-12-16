@@ -182,3 +182,11 @@
 .cc-check path { stroke:var(--cc-accent); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
 @media (max-width:767px) { .cc-ladder .cc-rung { margin-left:calc(var(--t) * 0.12%) !important; } }
 @media (prefers-reduced-motion:reduce) { .command-center * { animation:none !important; transition:none !important; } }
+/* Export menu (rendered in a portal, so it carries the cc-dialog colors) */
+.cc-export-menu { min-width:250px; padding:6px; border:1px solid var(--cc-line); border-radius:6px; }
+.cc-export-menu [role="menuitem"] { align-items:flex-start; padding:9px 10px; border-radius:4px; color:var(--cc-ink); cursor:pointer; }
+.cc-export-menu [role="menuitem"][data-highlighted] { background:var(--cc-soft); color:var(--cc-ink); }
+.cc-export-menu [role="menuitem"][data-disabled] { opacity:.5; cursor:not-allowed; }
+.cc-export-menu b { display:block; font-size:12px; font-weight:600; }
+.cc-export-menu small { display:block; margin-top:2px; font-size:10.5px; line-height:1.5; color:var(--cc-muted); }
+.cc-export-menu [role="separator"] { background:var(--cc-line); }

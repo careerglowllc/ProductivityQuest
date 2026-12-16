@@ -27,6 +27,7 @@ import { buildWeeklyPlanningCSVExport } from "@/pages/journal-weekly-planning";
 import { buildExcitementCSVExport, buildEmpoweringThoughtsCSVExport } from "@/lib/journal-sparks";
 import { buildQuotesCSVExport } from "@/lib/quotes";
 import { buildJournalCSVExport } from "@/pages/journal";
+import { buildCommandCenterCSVExport } from "@/lib/command-center-csv";
 
 const APP_VERSION = "v1.0.75";
 
@@ -54,6 +55,7 @@ async function exportAllAsZip() {
     Promise.resolve(buildEmpoweringThoughtsCSVExport()),
     Promise.resolve(buildQuotesCSVExport()),
     Promise.resolve(buildJournalCSVExport()),
+    buildCommandCenterCSVExport(),
   ]);
 
   let successCount = 0;

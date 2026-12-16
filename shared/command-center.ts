@@ -1,6 +1,9 @@
 import { z } from "zod";
 
 export const commandCategories = ["finance", "mental-health", "fitness", "relationships"] as const;
+export const commandCategoryLabels: Record<(typeof commandCategories)[number], string> = {
+  finance: "Financial strategy", "mental-health": "Mental health", fitness: "Physical fitness", relationships: "Relationships",
+};
 export const allocationSchema = z.object({
   name: z.string().min(1).max(80),
   value: z.number().min(0).max(100),
