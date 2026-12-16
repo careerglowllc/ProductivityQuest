@@ -2261,6 +2261,7 @@ export default function Finances() {
       { name: "Citi Custom Cash℠ Card", issuer: "Citi", type: "5% Top Spend Category", status: "active", notes: "" },
       { name: "Discover it® Cash Back", issuer: "Discover", type: "5% Rotating Categories", status: "active", notes: "" },
       { name: "Discover it® Chrome", issuer: "Discover", type: "Credit Card · 2% Gas & Restaurants", status: "active", notes: "" },
+      { name: "TJX Rewards® Platinum Mastercard", issuer: "Synchrony", type: "Store Rewards · T.J.Maxx, Marshalls, HomeGoods", status: "active", notes: "" },
       { name: "Wells Fargo Active Cash Visa Card", issuer: "Wells Fargo", type: "2% Cash Back", status: "active", notes: "" },
       { name: "Barclays View Mastercard ...3373", issuer: "Barclays", type: "Cash Back", status: "active", notes: "" },
       { name: "Bank of America Card", issuer: "Bank of America", type: "Product unspecified", status: "verify", notes: "Verify card product and current status" },
@@ -2293,6 +2294,7 @@ export default function Finances() {
       { name: "Discover", institution: "Discover", detail: "Discover it® Cash Back · Discover it® Chrome", category: "Credit", status: "active", note: "" },
       { name: "Wells Fargo Active Cash Visa Card", institution: "Wells Fargo", detail: "Active Cash · 2% Cash Back", category: "Credit", status: "active", note: "" },
       { name: "Barclays View Mastercard ...3373", institution: "Barclays", detail: "Barclays View Mastercard", category: "Credit", status: "active", note: "" },
+      { name: "TJX Rewards® Platinum Mastercard", institution: "Synchrony", detail: "Store rewards · T.J.Maxx, Marshalls, HomeGoods", category: "Credit", status: "active", note: "" },
       { name: "BMO", institution: "BMO", detail: "BMO Cash Back World Elite Mastercard", category: "Credit", status: "active", note: "" },
     ];
     const accRows: (string | number)[][] = [
@@ -6957,6 +6959,15 @@ export default function Finances() {
                       icon: "⛽",
                     },
                     {
+                      name: "TJX Rewards® Platinum Mastercard",
+                      issuer: "Synchrony",
+                      type: "Store Rewards · T.J.Maxx, Marshalls, HomeGoods",
+                      status: "active",
+                      color: "border-fuchsia-500/30 bg-fuchsia-500/5",
+                      badge: "text-fuchsia-400 border-fuchsia-500/30",
+                      icon: "🛍️",
+                    },
+                    {
                       name: "Bank of America Card",
                       issuer: "Bank of America",
                       type: "Product unspecified",
@@ -7181,6 +7192,16 @@ export default function Finances() {
                       color: "border-yellow-500/30 bg-yellow-500/5",
                       badge: "text-green-400 border-green-500/30",
                       icon: "🏴",
+                    },
+                    {
+                      name: "TJX Rewards® Platinum Mastercard",
+                      institution: "Synchrony",
+                      detail: "Store rewards · T.J.Maxx, Marshalls, HomeGoods",
+                      category: "credit",
+                      status: "active",
+                      color: "border-fuchsia-500/30 bg-fuchsia-500/5",
+                      badge: "text-fuchsia-400 border-fuchsia-500/30",
+                      icon: "🛍️",
                     },
                     {
                       name: "Bank of America",
