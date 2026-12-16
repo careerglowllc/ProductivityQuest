@@ -5,8 +5,8 @@ import { QUEST_EMOJI_ENTRIES, QUEST_EMOJI_SETS, mergeEmojiEntries } from "./ques
 
 const find = (word: string) => QUEST_EMOJI_ENTRIES.filter(entry => entry.keywords.some(k => k.startsWith(word))).map(entry => entry.emoji);
 
-test("lab, construction, office and geography sets exist and are large enough to be useful", () => {
-  assert.deepEqual(QUEST_EMOJI_SETS.map(set => set.label), ["Lab & Science", "Construction & Measuring", "Office Equipment", "Continents & Regions", "European Countries", "American Cities"]);
+test("lab, construction, office, tools, drinkware, playground and geography sets exist and are large enough to be useful", () => {
+  assert.deepEqual(QUEST_EMOJI_SETS.map(set => set.label), ["Lab & Science", "Construction & Measuring", "Office Equipment", "Tools & Things", "Cups & Drinks", "Playground & Play", "Continents & Regions", "European Countries", "American Cities"]);
   for (const set of QUEST_EMOJI_SETS) assert.ok(set.entries.length >= 25, `${set.label} has ${set.entries.length}`);
 });
 
@@ -42,6 +42,36 @@ test("merging keeps one row per emoji and every keyword", () => {
 });
 
 const setOf = (label: string) => QUEST_EMOJI_SETS.find(set => set.label === label)!.entries.map(entry => entry.emoji);
+
+test("playground icons: the slide, rides, and things to play on, found by playground, park and play", () => {
+  const playground = setOf("Playground & Play");
+  for (const icon of ["🛝", "🎠", "🎡", "🎢", "🤸", "🧗", "🪁", "🛹", "🧸"]) assert.ok(playground.includes(icon), icon);
+  assert.ok(find("playground").includes("🛝") && find("playground").includes("🎠"));
+  assert.ok(find("slide").includes("🛝") && find("park").includes("🏞️") && find("play").length >= 20);
+});
+
+test("cup icons: a water cup and a cup of anything, found by water, cup, glass, mug, tea and coffee", () => {
+  const cups = setOf("Cups & Drinks");
+  for (const icon of ["🥛", "🥤", "☕", "🍵", "🧋", "💧", "🚰", "🫧", "🏆"]) assert.ok(cups.includes(icon), icon);
+  for (const word of ["water", "cup", "glass", "mug", "tea", "coffee", "bottle", "trophy"]) assert.ok(find(word).some(icon => cups.includes(icon)), word);
+  assert.ok(find("water").includes("🥛") && find("water").includes("🥤") && find("water").includes("💧"), "water cup");
+  assert.ok(find("cup").includes("☕") && find("cup").includes("🥤") && find("cup").includes("🏆"));
+});
+
+test("miscellaneous tools and things: keys, locks, sewing, cleaning, batteries and the rest, found by name", () => {
+  const tools = setOf("Tools & Things");
+  assert.ok(tools.length >= 30);
+  for (const [word, icon] of [["key", "🔑"], ["lock", "🔒"], ["needle", "🪡"], ["thread", "🧵"], ["magnet", "🧲"], ["battery", "🔋"], ["broom", "🧹"], ["sponge", "🧽"], ["mirror", "🪞"], ["luggage", "🧳"], ["anchor", "⚓"], ["knife", "🔪"], ["flashlight", "🔦"]] as const) {
+    assert.ok(find(word).includes(icon), `${word} finds ${icon}`);
+  }
+});
+
+test("both pickers list the new sets, so the icons show in the add-quest picker and the shared emoji picker", () => {
+  const modal = readFileSync(new URL("../components/add-task-modal.tsx", import.meta.url), "utf8");
+  const shared = readFileSync(new URL("../components/emoji-picker.tsx", import.meta.url), "utf8");
+  assert.ok(modal.includes("...QUEST_EMOJI_SETS.map(set => ({ label: set.label, emojis: set.entries.map(entry => entry.emoji) }))"));
+  assert.ok(shared.includes("...Object.fromEntries(QUEST_EMOJI_SETS.map(set => [set.label, set.entries.map(entry => entry.emoji)]))"));
+});
 
 test("each continent can be found by name, with a globe for the whole world", () => {
   for (const word of ["europe", "asia", "africa", "america", "oceania", "antarctica", "australia"]) assert.ok(find(word).length > 0, word);
