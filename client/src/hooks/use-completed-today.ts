@@ -1,13 +1,13 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { completedToday, localDayBounds, type DoneTask } from "@/lib/completed-today";
+import { completedRecently, fetchSinceFor, type DoneTask } from "@/lib/completed-today";
 
-/** The quests checked off today (device day), for the Daily GLEW "finished today" card. */
+/** The quests checked off in the last 18 hours, for the Daily GLEW "finished" card. */
 export function useCompletedToday() {
-  const since = localDayBounds(new Date()).start.toISOString();
+  const now = new Date();
+  const since = fetchSinceFor(now).toISOString();
 
   const tasks = useQuery<DoneTask[]>({ queryKey: ["/api/tasks"] });
-  // Only today's completions are needed, so ask for just those rather than the whole archive.
+  // Only recent completions are needed, so ask for just those rather than the whole archive.
   const archive = useQuery<{ tasks: DoneTask[] }>({
     queryKey: ["/api/completed-tasks", { since }],
     queryFn: async () => {
@@ -19,9 +19,6 @@ export function useCompletedToday() {
     refetchOnMount: "always",
   });
 
-  const items = useMemo(
-    () => completedToday(Array.isArray(tasks.data) ? tasks.data : [], archive.data?.tasks ?? [], new Date()),
-    [tasks.data, archive.data, since],
-  );
+  const items = completedRecently(Array.isArray(tasks.data) ? tasks.data : [], archive.data?.tasks ?? [], now);
   return { items, isLoading: tasks.isLoading || archive.isLoading, isError: tasks.isError || archive.isError };
 }

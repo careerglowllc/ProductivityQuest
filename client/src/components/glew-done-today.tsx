@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Check, CheckCheck, ChevronDown, ChevronRight } from "lucide-react";
 import { useCompletedToday } from "@/hooks/use-completed-today";
-import type { DoneTask } from "@/lib/completed-today";
+import { RECENT_HOURS, type DoneTask } from "@/lib/completed-today";
 
 const OPEN_KEY = "glewDoneTodayOpen";
 
 /** The line under the heading, which meets the day where it is: nothing yet, a little, or a lot. */
 export function doneTodayLine(count: number): string {
-  if (count === 0) return "Nothing checked off yet. The day isn't over, and the smallest finished thing still counts. It will land here.";
+  if (count === 0) return "Nothing checked off in the past 18 hours. The day isn't over, and the smallest finished thing still counts. It will land here.";
   if (count === 1) return "One thing done, and it's on the page. That counts.";
   if (count < 5) return "A few steady steps, each one a thing you said you'd do and did. Notice them.";
   return "That's a full day of showing up. Let it count when you write your Wins.";
@@ -35,7 +35,7 @@ export function GlewDoneTodayView({ items, isLoading = false, isError = false }:
           <CheckCheck aria-hidden className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="jrnl-display block text-[11px] font-bold uppercase tracking-[0.11em] text-[var(--jrnl-rose)]">Today's accomplishments</span>
+          <span className="jrnl-display block text-[11px] font-bold uppercase tracking-[0.11em] text-[var(--jrnl-rose)]">Today's accomplishments · past {RECENT_HOURS} hours</span>
           <span className="jrnl-display block text-[22px] leading-tight text-[var(--jrnl-ink)]">
             Look at what you <em className="italic text-[var(--jrnl-rose)]">finished.</em>
           </span>

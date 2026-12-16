@@ -23,6 +23,7 @@ test("the card lists what was finished, with a count, and speaks to the day in G
   withStorage({}, () => {
     const html = renderToStaticMarkup(<GlewDoneTodayView items={items} />);
     assert.ok(html.includes('data-testid="glew-done-today"') && html.includes("Today&#x27;s accomplishments") && html.includes("finished."));
+    assert.ok(html.includes("past 18 hours"), "says how far back it looks");
     assert.match(html, /data-testid="glew-done-count"[^>]*>2 quests done</);
     assert.ok(html.includes("🏛️ File the taxes") && html.includes("Call Mom"));
     assert.ok(html.indexOf("File the taxes") < html.indexOf("Call Mom"), "in the order given");
@@ -45,6 +46,7 @@ test("one quest reads as singular, and a day with nothing yet is gentle rather t
     assert.match(empty, />0 quests done</);
     assert.ok(empty.includes(escaped(doneTodayLine(0))) && !empty.includes("<ul"));
   });
+  assert.match(doneTodayLine(0), /past 18 hours/);
   assert.match(doneTodayLine(0), /day isn't over/);
   assert.notEqual(doneTodayLine(1), doneTodayLine(3));
   assert.notEqual(doneTodayLine(3), doneTodayLine(6));
@@ -65,8 +67,9 @@ test("the Daily GLEW page shows it between the category legend and the composer"
   assert.ok(page.indexOf("{/* Category legend") < page.indexOf("<GlewDoneToday />") && page.indexOf("<GlewDoneToday />") < page.indexOf("{/* Composer"));
 });
 
-test("it reads today's completions fresh each time the page opens", () => {
+test("it reads the last 18 hours fresh each time the page opens, from a stable point so the query is not re-keyed as time passes", () => {
   const hook = read("../hooks/use-completed-today.ts");
   assert.ok(hook.includes('refetchOnMount: "always"') && hook.includes('"/api/completed-tasks", { since }'));
-  assert.ok(hook.includes("localDayBounds(new Date()).start.toISOString()"), "from the device's midnight, not UTC midnight");
+  assert.ok(hook.includes("fetchSinceFor(now).toISOString()") && hook.includes("completedRecently("), "asks from midnight of the window's first day, then trims to 18 hours");
+  assert.ok(!hook.includes("localDayBounds"), "no longer the calendar day");
 });
