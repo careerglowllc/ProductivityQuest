@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RankingLoader } from "@/components/ranking-loader";
+import { FitRows } from "@/components/fit-rows";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { CompactSchedule } from "@/components/dash-schedule-compact";
@@ -42,6 +43,10 @@ import { useCurrentFinancialItems } from "@/hooks/use-financial-items";
 import { cashflowIncomeOf } from "@shared/finance-schedule";
 import { useTodayMomentum } from "@/hooks/use-today-momentum";
 import "./dashboard-constellation.css";
+
+// The Top priority tasks widget lists up to TOP_TASKS_MAX, as many as its height fits and never fewer than TOP_TASKS_MIN.
+const TOP_TASKS_MAX = 12;
+const TOP_TASKS_MIN = 3;
 
 // Default skill icon mapping for backward compatibility
 const skillIcons: Record<string, any> = {
@@ -932,7 +937,7 @@ export default function Dashboard() {
     return priorityMap[importance || ''] || 0;
   };
 
-  // Get top 3 uncompleted tasks with advanced priority logic (only used if Smart Focus cannot load)
+  // Top 3 uncompleted tasks with advanced priority logic (only used if Smart Focus cannot load)
   const getTopTasks = () => {
     // Ensure tasks is an array before filtering
     if (!Array.isArray(safeTasks)) {
@@ -1027,10 +1032,10 @@ export default function Dashboard() {
       ...categorizedTasks.tier4,
       ...categorizedTasks.tier5,
       ...categorizedTasks.tier6,
-    ].slice(0, 3);
+    ].slice(0, TOP_TASKS_MAX);
   };
 
-  const topFocus = useTopFocus(safeTasks, tasksLoading, 3);
+  const topFocus = useTopFocus(safeTasks, tasksLoading, TOP_TASKS_MAX);
   const topTasks = topFocus.status === "ready" ? topFocus.tasks : topFocus.status === "error" ? getTopTasks() : [];
 
   // ── Dashboard widget drag-to-reorder ────────────────────────────────────
@@ -1278,7 +1283,7 @@ export default function Dashboard() {
       <DashCard className="relative flex h-full flex-col overflow-hidden">
         {dragHandleBar}
         <DashCardHead title="Top priority tasks" href="/tasks" linkLabel="View all" compact={isMobile} />
-        <div className={`min-h-0 flex-1 overflow-y-auto ${isMobile ? "p-2" : "p-3"}`}>
+        <FitRows enabled={!isMobile} min={TOP_TASKS_MIN} className={`min-h-0 flex-1 overflow-y-auto ${isMobile ? "p-2" : "p-3"}`}>
           {topFocus.status === "loading" ? (
             <RankingLoader compact={isMobile} />
           ) : topTasks.length === 0 ? (
@@ -1289,7 +1294,7 @@ export default function Dashboard() {
           ) : (
             <ul className={isMobile ? "space-y-1.5" : "space-y-2"}>
               {topTasks.map((task: any, index: number) => (
-                <li key={task.id}>
+                <li key={task.id} data-fit-row>
                   <Link href={`/tasks?taskId=${task.id}`}>
                     <a className={`dash-focus flex items-start rounded-[10px] border border-[var(--dash-line)] transition-colors hover:border-[var(--dash-violet)] ${isMobile ? "gap-2 px-2 py-1.5" : "gap-3 p-3"}`}>
                       <span className={`grid shrink-0 place-items-center rounded-full bg-[var(--dash-violet-soft)] font-bold text-[var(--dash-violet)] ${isMobile ? "h-5 w-5 text-[10px]" : "h-7 w-7 text-xs"}`}>
@@ -1315,7 +1320,7 @@ export default function Dashboard() {
               ))}
             </ul>
           )}
-        </div>
+        </FitRows>
       </DashCard>
     );
 
