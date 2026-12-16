@@ -37,6 +37,15 @@
 .cc-category span { display:block; }
 .cc-category small { color:var(--cc-muted); display:block; font-size:10px; margin-top:5px; font-family:'IBM Plex Mono',monospace; }
 .cc-day-tabs { margin-bottom:20px; }
+/* Overview and the category tabs stay at the top of the page while an entry scrolls underneath (below the app's 64px top bar). */
+.cc-sticky-head { position:sticky; top:64px; z-index:30; margin-bottom:16px; padding:10px 0; background:var(--cc-bg); box-shadow:0 10px 10px -10px rgba(0,0,0,.18); }
+.cc-sticky-head .cc-day-tabs { margin-bottom:0; }
+@media (max-width:767px) {
+  .cc-sticky-head { top:0; padding:6px 0; }
+  .cc-sticky-head .cc-overview-button { margin-bottom:6px; padding:9px 12px; }
+  .cc-sticky-head .cc-overview-button small, .cc-sticky-head .cc-category small { display:none; }
+  .cc-sticky-head .cc-day-tabs .cc-category { padding:9px 10px; }
+}
 .cc-day-tabs .cc-category { padding:14px 16px; gap:10px; font-size:12.5px; }
 .cc-category.empty:not(.active) { opacity:.55; }
 .cc-category-count { margin-left:auto; min-width:20px; padding:1px 6px; border-radius:10px; background:var(--cc-accent); color:var(--cc-bg); font:600 10px 'IBM Plex Mono',monospace; text-align:center; }

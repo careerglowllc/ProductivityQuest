@@ -311,3 +311,16 @@ test("the Command Center says it is the strategic planning journal, in a tag und
   assert.ok(hero.includes("Step above the day-to-day. Debrief the decisions, trade-offs, and next moves that shape your macro goals."), "the copy is as it was");
   assert.ok(readFileSync(new URL("./command-center.css", import.meta.url), "utf8").includes(".cc-tag { display:inline-flex;"));
 });
+
+test("the Overview button and the category tabs share a sticky header, so they stay in view while an entry scrolls", () => {
+  const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
+  const head = page.slice(page.indexOf('<div className="cc-sticky-head">'), page.indexOf("</nav></div>}", page.indexOf('<div className="cc-sticky-head">')));
+  assert.ok(head.includes("cc-overview-button") && head.includes('className="cc-categories cc-day-tabs"'), "both are inside it");
+  assert.ok(page.indexOf("<DayOverviewPanel") > page.indexOf('<div className="cc-sticky-head">'), "the content that scrolls comes after it");
+  const css = readFileSync(new URL("./command-center.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".cc-sticky-head { position:sticky; top:64px; z-index:30;"), "pinned under the 64px top bar");
+  assert.ok(css.includes("background:var(--cc-bg)"), "opaque, so scrolling content does not show through");
+  assert.ok(/@media \(max-width:767px\) \{\s*\.cc-sticky-head \{ top:0;/.test(css), "pinned to the top on a phone, where there is no top bar");
+  assert.ok(css.includes(".cc-sticky-head .cc-overview-button small, .cc-sticky-head .cc-category small { display:none; }"), "and made compact there");
+  assert.ok(!/\.command-center[^{]*\{[^}]*overflow\s*:\s*(hidden|auto)/.test(css), "no scroll container above it that would stop it sticking");
+});
