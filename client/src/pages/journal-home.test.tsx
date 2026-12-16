@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
-import JournalHomePage, { BODY_LOGS } from "./journal-home";
+import JournalHomePage, { BODY_LOGS, MAIN_DESTINATIONS, QUICK_DESTINATIONS } from "./journal-home";
 import { JournalHero } from "@/components/journal-ui";
 
 const html = renderToStaticMarkup(createElement(Router, { ssrPath: "/journal", children: createElement(JournalHomePage) }));
@@ -18,10 +18,28 @@ test("the journal page has button links to the lifting, calorie and weight logs"
   }
 });
 
-test("the log buttons sit below the journal sections and the existing destinations are unchanged", () => {
-  assert.ok(html.indexOf('aria-label="Body logs"') > html.indexOf('aria-label="Journal sections"'));
+test("Daily GLEW and the Command Center are the two main cards, side by side", () => {
+  assert.deepEqual(MAIN_DESTINATIONS.map((d) => [d.title, d.path]), [["Daily GLEW", "/journal/daily-glew"], ["Command Center", "/command-center"]]);
+  const main = html.slice(html.indexOf('aria-label="Journal sections"'), html.indexOf('aria-label="More journal spaces"'));
+  assert.match(main, /aria-label="Journal sections" class="grid grid-cols-2 gap-2 sm:gap-4"/, "two columns, one row");
+  assert.equal((main.match(/<a /g) ?? []).length, 2);
+  assert.ok(main.includes("Daily GLEW") && main.includes("Command Center") && main.includes("Private strategy debriefs"), "with their descriptions");
+});
+
+test("the six other spaces are small buttons that share one row underneath the two main cards", () => {
+  assert.deepEqual(QUICK_DESTINATIONS.map((d) => d.title), ["Journal Essays", "Gratitude Journal", "Weekly Deep Planning", "Inspirational Quotes", "Sparks", "Reference Beliefs"]);
+  const quick = html.slice(html.indexOf('aria-label="More journal spaces"'), html.indexOf('aria-label="Body logs"'));
+  assert.match(quick, /aria-label="More journal spaces" class="[^"]*sm:grid-cols-6/, "six across in one row");
+  for (const { title, path } of QUICK_DESTINATIONS) assert.match(quick, new RegExp(`<a[^>]*href="${path}"[^>]*>(?:(?!</a>).)*${title}`), title);
+  assert.equal((quick.match(/<a /g) ?? []).length, 6);
+  assert.ok(!quick.includes("sm:block"), "no descriptions: they are small buttons");
+  assert.ok(html.indexOf('aria-label="Journal sections"') < html.indexOf('aria-label="More journal spaces"'), "below the main cards");
+});
+
+test("the weightlifting, calorie and weight log buttons are the row under that, and every destination is still linked", () => {
+  assert.ok(html.indexOf('aria-label="More journal spaces"') < html.indexOf('aria-label="Body logs"'));
   for (const path of ["/journal/essays", "/journal/daily-glew", "/journal/gratitude", "/journal/sparks", "/journal/quotes", "/journal/weekly-planning", "/reference-beliefs", "/command-center"]) {
-    assert.ok(html.includes(`href="${path}"`), path);
+    assert.equal((html.match(new RegExp(`href="${path}"`, "g")) ?? []).length, 1, `${path} once`);
   }
 });
 
@@ -33,19 +51,18 @@ test("each log button goes to a page that exists", async () => {
 
 test("on a phone the hero and every card are compact so all the links fit on one screen", () => {
   assert.match(html, /<h1[^>]*text-\[30px\][^>]*sm:text-\[51px\]/, "smaller title on phones, the full size from sm up");
-  assert.match(html, /<nav aria-label="Journal sections" class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3"/);
-  const nav = html.slice(html.indexOf('aria-label="Journal sections"'), html.indexOf('aria-label="Body logs"'));
-  assert.equal((nav.match(/hidden [^"]*sm:block/g) ?? []).length, 8, "the long descriptions are hidden on phones (7 sections and the Command Center)");
-  assert.equal((nav.match(/hidden [^"]*sm:inline-flex/g) ?? []).length, 8, "so are the Open links");
-  assert.ok(nav.includes("col-span-2"), "the Command Center spans both columns");
+  const nav = html.slice(html.indexOf('aria-label="Journal sections"'), html.indexOf('aria-label="More journal spaces"'));
+  assert.equal((nav.match(/hidden [^"]*sm:block/g) ?? []).length, 4, "the labels and long descriptions of the two main cards are hidden on phones");
+  assert.equal((nav.match(/hidden [^"]*sm:inline-flex/g) ?? []).length, 2, "so are the Open links");
+  assert.match(html, /aria-label="More journal spaces" class="mt-2 grid grid-cols-3 /, "the small buttons wrap to two rows of three on a phone");
   const logs = html.slice(html.indexOf('aria-label="Body logs"'));
   assert.ok(logs.includes("grid grid-cols-3"), "the three log buttons share one row");
 });
 
 test("from sm up the cards and log buttons keep the full layout", () => {
-  assert.ok(html.includes("sm:flex-col sm:items-stretch sm:gap-3 sm:p-5"), "section cards");
-  assert.ok(html.includes("sm:h-10 sm:w-10"), "icons");
-  assert.ok(html.includes("sm:text-[22px]"), "card titles");
+  assert.ok(html.includes("sm:flex-col sm:items-stretch sm:gap-3 sm:p-6"), "section cards");
+  assert.ok(html.includes("sm:h-11 sm:w-11"), "icons");
+  assert.ok(html.includes("sm:text-[26px]"), "card titles");
   assert.ok(html.includes("sm:flex sm:flex-wrap sm:gap-3"), "log buttons wrap in a row");
   assert.ok(html.includes("sm:rounded-full"), "log buttons are pills");
 });
