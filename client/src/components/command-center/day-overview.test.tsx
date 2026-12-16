@@ -151,3 +151,24 @@ test("each row has a lock, and typing digit by digit rebalances from the amounts
   assert.ok(source.includes("aria-pressed={locked.includes(c.id)}") && source.includes("`${locked.includes(c.id) ? \"Unlock\" : \"Lock\"} ${c.label}`"));
   assert.ok(source.includes("setLocked([])"), "a new edit starts with nothing locked");
 });
+
+test("the donut has a Week view: seven days of 24 hours, 168 in all, 56 of them sleep", async () => {
+  const { periodBreakdown, weekDates } = await import("@/lib/command-overview");
+  const w = { finance: 40, "mental-health": 40, fitness: 5, relationships: 15 };
+  const week = periodBreakdown(Array.from({ length: 7 }, () => w));
+  const sum = week.reduce((total, s) => total + s.hours, 0);
+  assert.equal(Math.round(sum * 100) / 100, 168);
+  assert.deepEqual(week.map(s => [s.key, Math.round(s.hours * 100) / 100]), [["finance", 44.8], ["mental-health", 44.8], ["relationships", 16.8], ["fitness", 5.6], ["sleep", 56]]);
+  assert.equal(week[0].percentOfDay, 26.7, "the same shares as one day when every day is the same");
+  const mixed = periodBreakdown([w, { finance: 0, "mental-health": 0, fitness: 100, relationships: 0 }]);
+  assert.equal(mixed.find(s => s.key === "fitness")!.hours, 0.8 + 16, "different days add up");
+  assert.deepEqual(weekDates("2026-12-16"), ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"], "Monday to Sunday");
+  assert.equal(weekDates("2026-12-20")[0], "2026-12-14", "a Sunday belongs to the week before it");
+  assert.equal(weekDates("2026-12-28")[0], "2026-12-28");
+  const html = renderToStaticMarkup(<DayOverviewPanel date="2026-12-16" entries={[]} overview={overview} onSave={async () => {}} onOpen={() => {}} />);
+  assert.ok(html.includes('aria-label="Show the donut for"') && html.includes("Day · 24h") && html.includes("Week · 168h"));
+  assert.ok(html.includes('aria-label="24-hour day legend"'), "opens on the day");
+  const source = read("./day-overview.tsx");
+  assert.ok(source.includes("weekWeights={weekDates(date).map(d => d === date ? overview.weights : overviews?.[d]?.weights ?? overview.weights)}"), "other days use their own priorities, else this day's");
+  assert.ok(read("../../pages/command-center.tsx").includes("overviews={overviews.data}"));
+});

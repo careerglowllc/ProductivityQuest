@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, ChevronsDownUp, ChevronsUpDown, GripVertical, LayoutGrid, Lock, Moon, Pencil, Unlock } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { dayOverviewInput, type CommandEntry, type DayOverview, type DayOverviewInput, type OverviewLayout } from "@shared/command-center";
-import { dayBreakdown, dayGoals, evenWeights, formatHours, hoursLabel, HOURS_PER_DAY, priorityBars, rebalanceAmounts, totalWeights, weightsFromUnit, weightsInUnit, WORKING_HOURS_PER_DAY, type EntryUnit, type Weights } from "@/lib/command-overview";
+import { dayGoals, evenWeights, formatHours, hoursLabel, HOURS_PER_DAY, periodBreakdown, priorityBars, rebalanceAmounts, totalWeights, weekDates, weightsFromUnit, weightsInUnit, WORKING_HOURS_PER_DAY, type EntryUnit, type Weights } from "@/lib/command-overview";
 import { moveBlock, resolveBlockOrder } from "@/lib/command-block-order";
 import { allocationColors } from "./briefing";
 import { categories } from "./categories";
@@ -42,33 +42,47 @@ function ChartWidget({ id, title, folded, first, last, dragging, over, onFold, o
 }
 
 // The 24-hour day as a donut: the 16 waking hours split by priority, and 8 hours of sleep in a quiet grey.
-function DayDonut({ weights }: { weights: Weights }) {
+// The Week view adds up the seven days (24 x 7 = 168 hours); a day without its own priorities counts as the one on screen.
+function DayDonut({ weights, weekWeights, weekSet }: { weights: Weights; weekWeights: Weights[]; weekSet: number }) {
   const still = useStill();
-  const slices = dayBreakdown(weights).map(slice => {
+  const [period, setPeriod] = useState<"day" | "week">("day");
+  const days = period === "week" ? weekWeights : [weights];
+  const totalHours = days.length * HOURS_PER_DAY;
+  const noun = period === "week" ? "week" : "day";
+  const slices = periodBreakdown(days).map(slice => {
     const label = slice.key === "sleep" ? "Sleep" : categories.find(c => c.id === slice.key)!.label;
     return { ...slice, label, fill: slice.key === "sleep" ? "var(--cc-sleep)" : colorOf(slice.key) };
   });
-  const described = slices.map(s => `${s.label}: ${formatHours(s.hours)}, ${s.percentOfDay}% of the day`).join("; ");
-  return <div className="cc-day-donut">
-    <div className="cc-chart" role="img" aria-label={`24-hour day. ${described}`}>
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart><Pie data={slices} dataKey="hours" nameKey="label" cx="50%" cy="50%" innerRadius={52} outerRadius={82} paddingAngle={2} startAngle={90} endAngle={-270}
-          isAnimationActive={!still} animationDuration={1000} animationEasing="ease-out" stroke="var(--cc-panel)" strokeWidth={2}>
-          {slices.map(s => <Cell key={s.key} fill={s.fill} />)}
-        </Pie><Tooltip formatter={(value: number, name: string) => [`${formatHours(value)} of ${HOURS_PER_DAY} hours`, name]} contentStyle={{ background: "var(--cc-panel)", border: "1px solid var(--cc-line)", color: "var(--cc-ink)", borderRadius: 5 }} /></PieChart>
-      </ResponsiveContainer>
-      <div className="cc-donut-center" aria-hidden="true"><strong>{HOURS_PER_DAY}h</strong><span>one day</span></div>
+  const described = slices.map(s => `${s.label}: ${formatHours(s.hours)}, ${s.percentOfDay}% of the ${noun}`).join("; ");
+  return <div>
+    <div className="cc-period-switch" role="group" aria-label="Show the donut for">
+      {([["day", "Day · 24h"], ["week", "Week · 168h"]] as const).map(([value, label]) =>
+        <button type="button" key={value} className={period === value ? "active" : ""} aria-pressed={period === value} onClick={() => setPeriod(value)}>{label}</button>)}
     </div>
-    <ul className="cc-day-legend" aria-label="24-hour day legend">{slices.map(s => <li key={s.key} className={s.key === "sleep" ? "sleep" : ""}>
-      <i className="cc-swatch" style={{ background: s.fill }} /><span className="cc-day-legend-name">{s.key === "sleep" && <Moon aria-hidden size={12} />}{s.label}</span>
-      <strong>{formatHours(s.hours)}</strong><small>{s.percentOfDay}%</small>
-    </li>)}</ul>
+    <div className="cc-day-donut">
+      <div className="cc-chart" role="img" aria-label={`${totalHours}-hour ${noun}. ${described}`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart><Pie data={slices} dataKey="hours" nameKey="label" cx="50%" cy="50%" innerRadius={52} outerRadius={82} paddingAngle={2} startAngle={90} endAngle={-270}
+            isAnimationActive={!still} animationDuration={1000} animationEasing="ease-out" stroke="var(--cc-panel)" strokeWidth={2}>
+            {slices.map(s => <Cell key={s.key} fill={s.fill} />)}
+          </Pie><Tooltip formatter={(value: number, name: string) => [`${formatHours(value)} of ${totalHours} hours`, name]} contentStyle={{ background: "var(--cc-panel)", border: "1px solid var(--cc-line)", color: "var(--cc-ink)", borderRadius: 5 }} /></PieChart>
+        </ResponsiveContainer>
+        <div className="cc-donut-center" aria-hidden="true"><strong>{totalHours}h</strong><span>one {noun}</span></div>
+      </div>
+      <ul className="cc-day-legend" aria-label={`${totalHours}-hour ${noun} legend`}>{slices.map(s => <li key={s.key} className={s.key === "sleep" ? "sleep" : ""}>
+        <i className="cc-swatch" style={{ background: s.fill }} /><span className="cc-day-legend-name">{s.key === "sleep" && <Moon aria-hidden size={12} />}{s.label}</span>
+        <strong>{formatHours(s.hours)}</strong><small>{s.percentOfDay}%</small>
+      </li>)}</ul>
+    </div>
+    {period === "week" && <p className="cc-muted cc-week-note">{weekSet} of 7 days have their own priorities; the rest count as this day’s.</p>}
   </div>;
 }
 
 // One date at a glance: each category's main goal in a 2x2 grid, and how that date's attention is weighted across them.
-export function DayOverviewPanel({ date, entries, overview, saving, error, onSave, onOpen, layout, onLayoutChange }: {
+export function DayOverviewPanel({ date, entries, overview, overviews, saving, error, onSave, onOpen, layout, onLayoutChange }: {
   date: string; entries: readonly CommandEntry[]; overview?: DayOverview; saving?: boolean; error?: string;
+  // Every date's priorities, for the donut's week view.
+  overviews?: Record<string, DayOverview>;
   onSave: (input: DayOverviewInput) => Promise<void>; onOpen: (category: Category) => void;
   // How the chart widgets are arranged; without a way to save it the arrangement just lasts while this is on screen.
   layout?: OverviewLayout; onLayoutChange?: (layout: OverviewLayout) => void;
@@ -156,7 +170,7 @@ export function DayOverviewPanel({ date, entries, overview, saving, error, onSav
       {overview ? <div className="cc-widgets">{order.map((id, i) => <ChartWidget key={id} id={id} title={widgetTitle[id as keyof typeof widgetTitle]} folded={folded.includes(id)} first={i === 0} last={i === order.length - 1}
         dragging={dragId === id} over={overId === id} onFold={() => fold(id)} onMove={delta => moveTo(id, order[i + delta])} onOver={() => setOverId(id)}
         onDragStart={() => setDragId(id)} onDragEnd={() => { setDragId(null); setOverId(null); }} onDropOn={() => { if (dragId) moveTo(dragId, id); setDragId(null); setOverId(null); }}>
-        {id === "donut" ? <DayDonut weights={overview.weights} /> : <ul className="cc-priority-bars" aria-label="Priority weighting">{priorityBars(overview.weights).map(({ category, percent }) => {
+        {id === "donut" ? <DayDonut weights={overview.weights} weekWeights={weekDates(date).map(d => d === date ? overview.weights : overviews?.[d]?.weights ?? overview.weights)} weekSet={weekDates(date).filter(d => d === date || overviews?.[d]).length} /> : <ul className="cc-priority-bars" aria-label="Priority weighting">{priorityBars(overview.weights).map(({ category, percent }) => {
           const c = categories.find(item => item.id === category)!;
           return <li key={category} aria-label={`${c.label}: ${percent}%, ${hoursLabel(percent)} of a ${WORKING_HOURS_PER_DAY}-hour day`}>
             <span className="cc-priority-label"><c.icon aria-hidden size={14} strokeWidth={1.6} />{c.label}</span>

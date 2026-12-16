@@ -94,6 +94,11 @@
 .cc-lock:hover { color:var(--cc-accent); border-color:var(--cc-accent); }
 .cc-lock.active { background:var(--cc-accent); border-color:var(--cc-accent); color:var(--cc-bg); }
 .cc-lock-hint { margin:0; font-size:11.5px; }
+.cc-period-switch { display:inline-flex; gap:4px; margin-bottom:12px; padding:3px; border:1px solid var(--cc-line); border-radius:999px; background:var(--cc-bg); }
+.cc-period-switch button { padding:5px 12px; border:0; border-radius:999px; background:transparent; color:var(--cc-muted); font:500 11px 'IBM Plex Mono',monospace; cursor:pointer; }
+.cc-period-switch button.active { background:var(--cc-accent); color:var(--cc-bg); }
+.cc-week-note { margin:10px 0 0; font-size:11.5px; }
+.cc-pdf .cc-period-switch { display:none; }
 @media (max-width:700px) { .cc-overview-grid { grid-template-columns:1fr; } .cc-priority-bars li { grid-template-columns:110px minmax(0,1fr) 96px; gap:10px; } .cc-overview-row { grid-template-columns:1fr; } }
 .cc-day-switch { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 .cc-day-switch button { padding:6px 12px; border:1px solid var(--cc-line); border-radius:16px; background:var(--cc-panel); font-size:12px; color:var(--cc-ink); cursor:pointer; }

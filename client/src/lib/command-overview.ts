@@ -53,8 +53,23 @@ export const hoursLabel = (percent: number) => formatHours(percent / 100 * WORKI
 export type DaySlice = { key: Category | "sleep"; hours: number; percentOfDay: number };
 /** The whole 24-hour day: each category's share of the 16 waking hours, biggest first, then 8 hours of sleep. */
 export function dayBreakdown(weights: Weights): DaySlice[] {
-  const slice = (key: DaySlice["key"], hours: number): DaySlice => ({ key, hours, percentOfDay: Math.round(hours / HOURS_PER_DAY * 1000) / 10 });
-  return [...priorityBars(weights).map(({ category, percent }) => slice(category, percent / 100 * WORKING_HOURS_PER_DAY)), slice("sleep", SLEEP_HOURS)];
+  return periodBreakdown([weights]);
+}
+
+/** The same for several days at once: each category's waking hours added up, biggest first, then 8 hours of sleep for every day. */
+export function periodBreakdown(days: readonly Weights[]): DaySlice[] {
+  const total = days.length * HOURS_PER_DAY;
+  const slice = (key: DaySlice["key"], hours: number): DaySlice => ({ key, hours, percentOfDay: Math.round(hours / total * 1000) / 10 });
+  const hours = (category: Category) => days.reduce((sum, weights) => sum + weights[category] / 100 * WORKING_HOURS_PER_DAY, 0);
+  const ranked = commandCategories.map(category => ({ category, hours: hours(category) })).sort((a, b) => b.hours - a.hours);
+  return [...ranked.map(({ category, hours: h }) => slice(category, h)), slice("sleep", days.length * SLEEP_HOURS)];
+}
+
+/** The seven dates, Monday to Sunday, of the week that holds `date`. */
+export function weekDates(date: string): string[] {
+  const day = new Date(`${date}T12:00:00Z`);
+  const sinceMonday = (day.getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => new Date(day.getTime() + (i - sinceMonday) * 86_400_000).toISOString().slice(0, 10));
 }
 
 /** What the priorities are typed in: a percent, or hours or minutes of the 16 waking hours. */
