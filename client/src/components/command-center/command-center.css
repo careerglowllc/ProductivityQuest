@@ -123,6 +123,13 @@
 .cc-business .cc-two { margin-top:18px; }
 .cc-business .cc-two > div { padding:13px; background:var(--cc-bg); border-radius:4px; }
 .cc-business details { margin-top:16px; font-size:12px; }
+/* A log's groups sit in two condensed columns so a long log needs less scrolling. */
+.cc-log-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.cc-log-groups .cc-business { margin:0; padding:12px 14px; }
+.cc-log-groups .cc-business h4 { font-size:20px; margin:2px 0 4px; }
+.cc-log-groups .cc-list li { padding:5px 0 5px 14px; font-size:12px; line-height:1.55; }
+.cc-log-groups .cc-list li:before { top:12px; }
+@media (max-width:900px) { .cc-log-groups { grid-template-columns:1fr; } }
 .cc-business summary { cursor:pointer; color:var(--cc-accent); font-weight:600; padding:8px 0; }
 .cc-decision { margin-top:15px; padding:12px; border:1px dashed var(--cc-line); font-size:12px; line-height:1.65; }
 .cc-decision b { display:block; color:var(--cc-gold); margin-bottom:4px; font:10px 'IBM Plex Mono',monospace; text-transform:uppercase; }

@@ -116,11 +116,11 @@ export function entryBlocks(entry: CommandEntry, onEdit: () => void, reduced: bo
       const anchor = count > 1 ? `${base}-${count}` : base;
       blocks.push({ id: anchor, label: log.title, numbered: true, jump: { anchor, label: log.label ?? log.title }, render: n => <Section title={log.title} number={n} icon={<ScrollText />} id={anchor}>
         {log.kicker && <p className="cc-kicker">{log.kicker}</p>}
-        <p className="cc-muted" style={{ margin: "6px 0 18px" }}>{log.summary}</p>
-        {log.groups.map((group, g) => <article className="cc-business" key={g}>
+        <p className="cc-muted" style={{ margin: "6px 0 14px" }}>{log.summary}</p>
+        <div className="cc-log-groups">{log.groups.map((group, g) => <article className="cc-business" key={g}>
           <div className="cc-business-title"><div>{group.kicker && <p className="cc-kicker">{group.kicker}</p>}<h4>{group.heading}</h4></div></div>
           <List items={group.items} />
-        </article>)}
+        </article>)}</div>
       </Section> });
     });
     if (creativeSprint) blocks.push({ id: "creative", label: "Creative sprint", numbered: true, jump: { anchor: "cc-creative", label: "Creative" }, render: n => <Section title="Creative sprint" number={n} icon={<Lightbulb />} id="cc-creative">

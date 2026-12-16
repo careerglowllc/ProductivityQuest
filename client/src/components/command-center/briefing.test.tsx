@@ -333,3 +333,15 @@ test("ventures can be Primary, Secondary and Backup: they get the lane colours a
   const old = render({ ...trimmed, businesses: [venture("A", "Optionality"), venture("B", "Protect"), venture("C", "Resolve")] });
   assert.deepEqual(Array.from(old.matchAll(/class="cc-lane tone-(\w+)"/g), m => m[1]), ["protect", "resolve", "option"], "the old words still work");
 });
+
+test("a log's groups sit in two condensed columns, stacking on a narrow screen", () => {
+  const groups = ["Ownership", "Impedance project", "Desense Project", "Leadership"].map(heading => ({ heading, items: ["One thing.", "Another."] }));
+  const html = render({ ...trimmed, logs: [{ title: "Apple promotion track", summary: "Why.", groups }] });
+  const wrapper = html.slice(html.indexOf('<div class="cc-log-groups">'), html.indexOf("</div></section>", html.indexOf('<div class="cc-log-groups">')));
+  assert.equal((wrapper.match(/<article class="cc-business"/g) ?? []).length, 4, "every group is inside the two-column wrapper");
+  assert.ok(wrapper.indexOf("Ownership") < wrapper.indexOf("Impedance project") && wrapper.indexOf("Desense Project") < wrapper.indexOf("Leadership"), "in the order given");
+  const css = readFileSync(new URL("./command-center.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".cc-log-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }"));
+  assert.ok(css.includes(".cc-log-groups .cc-business { margin:0; padding:12px 14px; }") && css.includes(".cc-log-groups .cc-business h4 { font-size:20px;"), "tighter cards and titles");
+  assert.ok(css.includes("@media (max-width:900px) { .cc-log-groups { grid-template-columns:1fr; } }"));
+});
