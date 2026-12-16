@@ -227,9 +227,19 @@ test("editing or deleting an entry offers a 15 second Undo toast that puts the e
   const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
   assert.ok(page.includes("duration: 15000") && page.includes('<ToastAction altText="Undo"'));
   assert.ok(page.includes('offerUndo("Entry deleted", entry)') && page.includes('offerUndo("Entry updated", before)'));
-  assert.ok(page.includes("restore.mutateAsync(previous)") && !page.includes("AlertDialog"));
+  assert.ok(page.includes("restore.mutateAsync(entry)") && !page.includes("AlertDialog"));
   const hook = readFileSync(new URL("./use-command-entries.ts", import.meta.url), "utf8");
   assert.ok(hook.includes('apiRequest("PUT", `/api/command-center/${encodeURIComponent(entry.id)}/restore`, entry)'));
+});
+
+test("the widget order is remembered on the entry in the account: saved on close, reported if it fails, and kept through an undo", () => {
+  const board = readFileSync(new URL("./entry-board.tsx", import.meta.url), "utf8");
+  assert.ok(board.includes('window.addEventListener("pagehide", flush)') && board.includes('document.addEventListener("visibilitychange", onHide)'), "a move just before closing the tab is sent");
+  const hook = readFileSync(new URL("./use-command-entries.ts", import.meta.url), "utf8");
+  assert.ok(hook.includes("{ layout, collapsed }, { keepalive: true }"), "and survives the page going away");
+  assert.ok(hook.includes('title: "Could not save the section order"'), "a failed save is not silent");
+  const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("{ ...previous, layout: current.layout, collapsed: current.collapsed }"), "undoing an edit does not roll the order back");
 });
 
 test("the page shows the board for the entry on screen and saves its order on its own route, not with the entry text", () => {

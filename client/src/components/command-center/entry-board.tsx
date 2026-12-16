@@ -48,8 +48,13 @@ export function EntryBoard({ entry, onEdit, onDelete, onLayoutChange }: { entry:
     pending.current = null;
     notify.current?.(entry.id, view);
   };
-  // A change made just before leaving the entry is still saved.
-  useEffect(() => flush, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A change made just before leaving the entry, closing the tab or switching apps is still saved.
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onHide); flush(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const commit = (change: { order?: string[]; collapsed?: string[] }) => {
     const next: BoardView = { layout: change.order ?? latest.current.layout, collapsed: change.collapsed ?? latest.current.collapsed };
     latest.current = next;

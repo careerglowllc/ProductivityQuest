@@ -35,8 +35,11 @@ export default function CommandCenter() {
   const openEditor = (entry?: CommandEntry) => { save.reset(); setNotice(""); setEditor({ entry }); };
   const undo = async (previous: CommandEntry) => {
     dismiss();
+    // Section order and folded sections are not part of an edit, so an undo keeps whatever they are now.
+    const current = entries.data?.find(entry => entry.id === previous.id);
+    const entry = current ? { ...previous, layout: current.layout, collapsed: current.collapsed } : previous;
     try {
-      await restore.mutateAsync(previous);
+      await restore.mutateAsync(entry);
       setCategory(previous.category); setSelectedId(previous.id); setEditor(null); setNotice("Change undone.");
     } catch {
       toast({ title: "Could not undo", description: "Please try again.", variant: "destructive" });
