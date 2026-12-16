@@ -60,6 +60,7 @@ export interface IStorage {
       nwVisible?: Record<string, boolean>;
       dashOrder?: string[];
       dashboardNickname?: string;
+      navOrder?: string[];
     };
   }): Promise<User>;
   
@@ -263,6 +264,7 @@ export class DatabaseStorage implements IStorage {
         nwVisible?: Record<string, boolean>;
         dashOrder?: string[];
         dashboardNickname?: string;
+        navOrder?: string[];
       };
     }
   ): Promise<User> {

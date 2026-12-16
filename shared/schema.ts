@@ -63,6 +63,7 @@ export const users = pgTable("users", {
     nwVisible?: Record<string, boolean>;
     dashOrder?: string[];
     dashboardNickname?: string;
+    navOrder?: string[];
   }>().default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

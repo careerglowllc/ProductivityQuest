@@ -2,11 +2,13 @@ import { Link, useLocation } from "wouter";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ChevronLeft, ChevronRight, ChevronUp, Coins, LogOut, Monitor, Moon, Settings, Sun, User,
+  ChevronLeft, ChevronRight, ChevronUp, Coins, LogOut, Monitor, Moon, RotateCcw, Settings, Sun, User,
 } from "lucide-react";
 import { useTheme } from "@/contexts/theme-context";
 import { useNickname } from "@/hooks/use-nickname";
+import { useNavOrder } from "@/hooks/use-nav-order";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { isCustomNavOrder, movedNavOrder, orderNav } from "@/lib/nav-order";
 import { clearSyncedLocalData, flushNow, hydrateUserData, resetUserDataSync } from "@/lib/synced-storage";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -16,8 +18,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ReorderableNavRow } from "@/components/reorderable-nav-row";
 import {
-  PRIMARY_NAV, SECONDARY_NAV, breadcrumbFor, isJournalPath,
+  PRIMARY_NAV, SECONDARY_NAV, breadcrumbFor, isJournalPath, type NavLink,
 } from "@/components/nav-config";
 
 const SIDEBAR_MIN_W = 220;
@@ -37,7 +40,7 @@ function RailLink({
         aria-current={active ? "page" : undefined}
         title={collapsed ? label : undefined}
         className={`dash-focus dash-rail-text relative flex items-center gap-3 rounded-lg py-3 transition-colors ${
-          collapsed ? "justify-center px-0" : indent ? "pl-9 pr-3 text-[0.85em]" : "px-3.5"
+          collapsed ? "justify-center px-0" : indent ? "pl-9 pr-3 text-[0.85em]" : "pl-3.5 pr-9"
         } ${
           active
             ? "bg-[var(--dash-violet-soft)] font-semibold text-[var(--dash-ink)] shadow-[inset_3px_0_0_var(--dash-violet)]"
@@ -155,6 +158,48 @@ export function AppSidebar() {
   const ThemeIcon = preference === "light" ? Sun : preference === "dark" ? Moon : Monitor;
   const themeLabel = preference === "light" ? "Light" : preference === "dark" ? "Dark" : "Auto";
 
+  // The buttons in the order this account arranged them, within the main list and within "More".
+  const { order: navOrder, save: saveNavOrder, reset: resetNavOrder } = useNavOrder();
+  const navGroups = [PRIMARY_NAV, SECONDARY_NAV];
+  const customNavOrder = isCustomNavOrder(navOrder, navGroups);
+  const [navDrag, setNavDrag] = useState<{ group: number; from: number; over: number | null } | null>(null);
+  const moveNav = (group: number, from: number, to: number) => {
+    if (from !== to) saveNavOrder(movedNavOrder(navOrder, navGroups, group, from, to));
+  };
+  const isActive = (link: NavLink) =>
+    link.label === "Journal"
+      ? isJournalPath(location)
+      : link.label === "Fitness"
+      ? location.startsWith("/fitness") && location !== "/fitness/calories"
+      : link.path === "/settings"
+      ? location.startsWith("/settings")
+      : location === link.path || (link.path === "/tasks" && location === "/campaigns");
+  const navRows = (group: number, links: NavLink[]) => orderNav(links, navOrder).map((link, index) => (
+    <ReorderableNavRow
+      key={link.path}
+      label={link.label}
+      collapsed={collapsed}
+      dragging={navDrag?.group === group && navDrag.from === index}
+      dropTarget={navDrag?.group === group && navDrag.over === index && navDrag.from !== index}
+      onDragStart={() => setNavDrag({ group, from: index, over: null })}
+      onDragEnd={() => setNavDrag(null)}
+      onDragOver={(e) => {
+        if (navDrag?.group !== group) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (navDrag.over !== index) setNavDrag({ ...navDrag, over: index });
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (navDrag?.group === group) moveNav(group, navDrag.from, index);
+        setNavDrag(null);
+      }}
+      onMove={(delta) => moveNav(group, index, index + delta)}
+    >
+      <RailLink {...link} active={isActive(link)} collapsed={collapsed} />
+    </ReorderableNavRow>
+  ));
+
   return (
     <aside
       aria-label="Primary"
@@ -194,25 +239,10 @@ export function AppSidebar() {
       </div>
 
       <nav className="flex flex-col gap-1">
-        {PRIMARY_NAV.map((link) => {
-          const active =
-            link.label === "Journal"
-              ? isJournalPath(location)
-              : link.label === "Fitness"
-              ? location.startsWith("/fitness") && location !== "/fitness/calories"
-              : location === link.path || (link.path === "/tasks" && location === "/campaigns");
-          return <RailLink key={link.path} {...link} active={active} collapsed={collapsed} />;
-        })}
+        {navRows(0, PRIMARY_NAV)}
 
         {!collapsed && <RailSectionLabel>More</RailSectionLabel>}
-        {SECONDARY_NAV.map((link) => (
-          <RailLink
-            key={link.path}
-            {...link}
-            active={link.path === "/settings" ? location.startsWith("/settings") : location === link.path}
-            collapsed={collapsed}
-          />
-        ))}
+        {navRows(1, SECONDARY_NAV)}
       </nav>
 
       {/* Profile summary — pinned to the bottom of the rail */}
@@ -254,6 +284,15 @@ export function AppSidebar() {
               <Settings aria-hidden />
               Settings
             </DropdownMenuItem>
+            {customNavOrder && (
+              <DropdownMenuItem
+                onSelect={() => resetNavOrder()}
+                className="cursor-pointer focus:bg-[var(--dash-surface-2)]"
+              >
+                <RotateCcw aria-hidden />
+                Reset menu order
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator className="bg-[var(--dash-line)]" />
             <DropdownMenuItem
               disabled={signingOut}
