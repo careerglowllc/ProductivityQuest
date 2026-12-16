@@ -3,9 +3,11 @@ import { db } from "./db";
 import { commandRecycled, userKv } from "../shared/schema";
 import { storage } from "./storage";
 import type { CommandStore } from "./command-center";
-import type { CommandEntry, RecycledItem } from "../shared/command-center";
+import type { CommandEntry, DayOverview, RecycledItem } from "../shared/command-center";
 
 export const COMMAND_KEY_PREFIX = "command-entry:";
+// A date's Overview lives under its own prefix, so it is never listed as an entry.
+export const COMMAND_OVERVIEW_PREFIX = "command-overview:";
 const deleted = '{"deleted":true}';
 const scoped = (userId: string, id: string) => and(
   eq(userKv.userId, userId), eq(userKv.key, COMMAND_KEY_PREFIX + id), ne(userKv.value, deleted),
@@ -73,5 +75,15 @@ export const commandStore: CommandStore = {
     const result = await db.delete(commandRecycled).where(and(eq(commandRecycled.userId, userId), eq(commandRecycled.id, id)))
       .returning({ id: commandRecycled.id });
     return result.length > 0;
+  },
+  async listOverviews(userId) {
+    const rows = await db.select({ key: userKv.key, value: userKv.value }).from(userKv)
+      .where(and(eq(userKv.userId, userId), like(userKv.key, COMMAND_OVERVIEW_PREFIX + "%")));
+    return Object.fromEntries(rows.map(row => [row.key.slice(COMMAND_OVERVIEW_PREFIX.length), JSON.parse(row.value) as DayOverview]));
+  },
+  async saveOverview(userId, date, overview) {
+    const value = JSON.stringify(overview);
+    await db.insert(userKv).values({ userId, key: COMMAND_OVERVIEW_PREFIX + date, value })
+      .onConflictDoUpdate({ target: [userKv.userId, userKv.key], set: { value, updatedAt: new Date() } });
   },
 };

@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import express from "express";
 import { registerCommandCenter, type CommandStore } from "./command-center";
-import type { CommandEntry, RecycledItem } from "../shared/command-center";
+import type { CommandEntry, DayOverview, RecycledItem } from "../shared/command-center";
 
 const OWNER_EMAIL = "owner@example.test";
 // An in-memory store with the same contract as the database one, including the bin's cap.
 function fakeStore() {
   const records = new Map<string, CommandEntry | null>();
+  const overviews = new Map<string, DayOverview>();
   const bin: Array<RecycledItem & { userId: string; data?: CommandEntry }> = [];
   let nextId = 1, clock = Date.parse("2026-12-16T12:00:00Z");
   const key = (user: string, id: string) => `${user}:${id}`;
@@ -48,8 +49,10 @@ function fakeStore() {
       if (at === -1) return false;
       bin.splice(at, 1); return true;
     },
+    listOverviews: async user => Object.fromEntries([...overviews.entries()].filter(([k]) => k.startsWith(`${user}:`)).map(([k, v]) => [k.slice(user.length + 1), structuredClone(v)])),
+    saveOverview: async (user, date, overview) => { overviews.set(key(user, date), structuredClone(overview)); },
   };
-  return { store, records };
+  return { store, records, overviews };
 }
 
 async function serve(store: CommandStore, options?: { recycleCap?: number }) {
@@ -263,4 +266,41 @@ test("the Recycled bin holds up to 3,000 items by default and drops the oldest p
   assert.ok(recycle.includes(".orderBy(desc(commandRecycled.deletedAt), desc(commandRecycled.id)).limit(cap)") && recycle.includes("notInArray(commandRecycled.id, keep)"),
     "the database keeps the newest `cap` rows for the account and deletes the rest");
   assert.ok(recycle.includes("eq(commandRecycled.userId, userId)"), "only ever that account's rows");
+});
+
+test("a date's Overview saves its priority weights and goals per account, validated, and is never listed as an entry", async () => {
+  const { store } = fakeStore();
+  await store.insertOnce("owner", entryFor("finance-2026-12-16"));
+  const { call, close } = await serve(store);
+  const body = { weights: { finance: 40, "mental-health": 40, fitness: 5, relationships: 15 }, goals: { finance: "Secure the promotion", fitness: "  " } };
+  try {
+    assert.equal((await call("", "GET", "/overviews")).status, 401);
+    assert.equal((await call("", "PUT", "/overviews/2026-12-16", body)).status, 401);
+    assert.deepEqual(await (await call("owner", "GET", "/overviews")).json(), {}, "none yet");
+    assert.equal((await call("owner", "PUT", "/overviews/2026-02-31", body)).status, 400, "a real date");
+    assert.equal((await call("owner", "PUT", "/overviews/today", body)).status, 400);
+    assert.equal((await call("owner", "PUT", "/overviews/2026-12-16", { weights: { ...body.weights, fitness: 6 } })).status, 400, "the weights must total 100");
+    assert.equal((await call("owner", "PUT", "/overviews/2026-12-16", { weights: { ...body.weights, fitness: -5, finance: 50 } })).status, 400, "no negative weight");
+    assert.equal((await call("owner", "PUT", "/overviews/2026-12-16", { weights: { finance: 100 } })).status, 400, "all four categories");
+    assert.equal((await call("owner", "PUT", "/overviews/2026-12-16", { ...body, goals: { finance: "x".repeat(301) } })).status, 400);
+    const saved = await call("owner", "PUT", "/overviews/2026-12-16", body);
+    assert.equal(saved.status, 200);
+    const overviews = await (await call("owner", "GET", "/overviews")).json();
+    assert.deepEqual(Object.keys(overviews), ["2026-12-16"]);
+    assert.deepEqual(overviews["2026-12-16"].weights, body.weights);
+    assert.equal(overviews["2026-12-16"].goals.finance, "Secure the promotion");
+    assert.equal(overviews["2026-12-16"].goals.fitness, "", "blank goals are trimmed, and read as 'use the entry's'");
+    assert.ok(Date.parse(overviews["2026-12-16"].updatedAt) > 0);
+    assert.deepEqual(await (await call("other", "GET", "/overviews")).json(), {}, "another account does not see it");
+    assert.equal((await (await call("owner")).json()).length, 1, "it is not an entry");
+    await call("owner", "PUT", "/overviews/2026-12-16", { weights: { finance: 25, "mental-health": 25, fitness: 25, relationships: 25 } });
+    assert.deepEqual((await (await call("owner", "GET", "/overviews")).json())["2026-12-16"].weights.finance, 25, "saving again replaces it");
+  } finally {
+    await close();
+  }
+  const routes = (await import("node:fs")).readFileSync(new URL("./routes.ts", import.meta.url), "utf8");
+  assert.ok(routes.includes("!key.startsWith(COMMAND_OVERVIEW_PREFIX)"), "overviews stay out of the browser's synced storage");
+  const storeSource = (await import("node:fs")).readFileSync(new URL("./command-center-store.ts", import.meta.url), "utf8");
+  assert.ok(storeSource.includes('COMMAND_OVERVIEW_PREFIX = "command-overview:"') && storeSource.includes("like(userKv.key, COMMAND_OVERVIEW_PREFIX + \"%\")"));
+  assert.ok(storeSource.includes("eq(userKv.userId, userId)"), "only that account's");
 });

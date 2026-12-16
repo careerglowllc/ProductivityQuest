@@ -281,8 +281,8 @@ test("the page shows the board for the entry on screen and saves its order on it
 });
 
 test("the Financial strategy category uses a dollar sign icon", () => {
-  const page = readFileSync(new URL("../../pages/command-center.tsx", import.meta.url), "utf8");
-  assert.ok(page.includes('code: "01 / CAPITAL", icon: DollarSign }') && !page.includes("Wallet"));
+  const categories = readFileSync(new URL("./categories.ts", import.meta.url), "utf8");
+  assert.ok(categories.includes('code: "01 / CAPITAL", icon: DollarSign }') && !categories.includes("Wallet"));
 });
 
 test("the planning targets are a compact one-row, three-column widget about a third of the board wide", () => {

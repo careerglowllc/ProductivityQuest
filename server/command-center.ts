@@ -1,6 +1,6 @@
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
-import { blockIdPattern, COMMAND_RECYCLE_CAP, commandEntryInput, commandImportSchema, commandLayoutInput, commandRestoreSchema, commandSectionRecycleInput, type CommandEntry, type RecycledItem } from "../shared/command-center";
+import { blockIdPattern, COMMAND_RECYCLE_CAP, commandDateSchema, commandEntryInput, commandImportSchema, commandLayoutInput, commandRestoreSchema, commandSectionRecycleInput, dayOverviewInput, type CommandEntry, type DayOverview, type RecycledItem } from "../shared/command-center";
 
 export type RecycleInput = Omit<RecycledItem, "id" | "deletedAt"> & { data?: CommandEntry };
 
@@ -19,6 +19,9 @@ export interface CommandStore {
   listRecycled(userId: string): Promise<RecycledItem[]>;
   getRecycled(userId: string, id: number): Promise<(RecycledItem & { data?: CommandEntry }) | undefined>;
   dropRecycled(userId: string, id: number): Promise<boolean>;
+  /** Every date's Overview for the account, by date. */
+  listOverviews(userId: string): Promise<Record<string, DayOverview>>;
+  saveOverview(userId: string, date: string, overview: DayOverview): Promise<void>;
 }
 
 export function registerCommandCenter(app: Express, auth: RequestHandler, store: CommandStore, { recycleCap = COMMAND_RECYCLE_CAP } = {}) {
@@ -142,6 +145,27 @@ export function registerCommandCenter(app: Express, auth: RequestHandler, store:
       res.json({ recycledId, entry });
     } catch {
       res.status(500).json({ message: "Could not delete that section. Please retry." });
+    }
+  });
+  // A date's Overview: its priority weights and optional one-line goals. Not part of any entry, so editing it never touches one.
+  app.get("/api/command-center/overviews", auth, async (req, res) => {
+    try {
+      res.json(await store.listOverviews(req.session.userId!));
+    } catch {
+      res.status(500).json({ message: "Could not load your overviews. Please retry." });
+    }
+  });
+  app.put("/api/command-center/overviews/:date", auth, async (req, res) => {
+    const date = commandDateSchema.safeParse(req.params.date);
+    const parsed = dayOverviewInput.safeParse(req.body);
+    if (!date.success) return res.status(400).json({ message: "Choose a valid date." });
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
+    try {
+      const overview: DayOverview = { ...parsed.data, updatedAt: new Date().toISOString() };
+      await store.saveOverview(req.session.userId!, date.data, overview);
+      res.json(overview);
+    } catch {
+      res.status(500).json({ message: "Could not save the overview. Please retry." });
     }
   });
   app.get("/api/command-center/recycled", auth, async (req, res) => {

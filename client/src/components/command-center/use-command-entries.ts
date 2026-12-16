@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { CommandEntry, CommandEntryInput, RecycledItem } from "@shared/command-center";
+import type { CommandEntry, CommandEntryInput, DayOverview, DayOverviewInput, RecycledItem } from "@shared/command-center";
 
 const ENTRIES = ["/api/command-center"];
 const RECYCLED = ["/api/command-center/recycled"];
+const OVERVIEWS = ["/api/command-center/overviews"];
 
 /** The server's message from a failed request ("409: {\"message\":\"…\"}"), or undefined. */
 export function serverMessage(error: unknown): string | undefined {
@@ -18,6 +19,12 @@ export function useCommandEntries() {
   const refresh = async () => { await Promise.all([client.invalidateQueries({ queryKey: ENTRIES }), client.invalidateQueries({ queryKey: RECYCLED })]); };
   const entries = useQuery<CommandEntry[]>({ queryKey: ENTRIES });
   const recycled = useQuery<RecycledItem[]>({ queryKey: RECYCLED });
+  const overviews = useQuery<Record<string, DayOverview>>({ queryKey: OVERVIEWS });
+  const saveOverview = useMutation({
+    mutationFn: async ({ date, input }: { date: string; input: DayOverviewInput }): Promise<DayOverview> =>
+      (await apiRequest("PUT", `/api/command-center/overviews/${date}`, input)).json(),
+    onSuccess: (overview, { date }) => { client.setQueryData<Record<string, DayOverview>>(OVERVIEWS, old => ({ ...(old ?? {}), [date]: overview })); },
+  });
   const save = useMutation({
     mutationFn: async ({ id, input }: { id?: string; input: CommandEntryInput }): Promise<CommandEntry> => {
       const response = await apiRequest(id ? "PATCH" : "POST", id ? `/api/command-center/${encodeURIComponent(id)}` : "/api/command-center", input);
@@ -52,5 +59,5 @@ export function useCommandEntries() {
     },
     onError: () => { toast({ title: "Could not save the section order", description: "Your arrangement is showing here but may not be remembered. Move a section again to retry.", variant: "destructive" }); },
   });
-  return { entries, recycled, save, remove, removeSection, restoreRecycled, restore, layout };
+  return { entries, recycled, overviews, saveOverview, save, remove, removeSection, restoreRecycled, restore, layout };
 }

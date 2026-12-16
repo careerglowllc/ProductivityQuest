@@ -97,3 +97,20 @@ export const commandImportSchema = z.object({
 export const commandRestoreSchema = commandImportSchema.shape.entry.extend({
   updatedAt: z.string().max(40), layout: blockIds.optional(), collapsed: blockIds.optional(), recycledSections: blockIds.optional(),
 });
+
+// A date's Overview: how its attention is weighted across the four categories (percent, totalling 100) and, optionally,
+// a one-line goal for each category in place of the one taken from that day's entry.
+export const commandDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v => {
+  const d = new Date(`${v}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}, "Choose a valid date");
+const weight = z.number().min(0).max(100);
+export const dayOverviewInput = z.object({
+  weights: z.object({ finance: weight, "mental-health": weight, fitness: weight, relationships: weight })
+    .refine(w => Math.abs(w.finance + w["mental-health"] + w.fitness + w.relationships - 100) < 0.01, "Priorities must total 100%"),
+  goals: z.object({
+    finance: z.string().trim().max(300), "mental-health": z.string().trim().max(300), fitness: z.string().trim().max(300), relationships: z.string().trim().max(300),
+  }).partial().optional(),
+});
+export type DayOverviewInput = z.infer<typeof dayOverviewInput>;
+export type DayOverview = DayOverviewInput & { updatedAt: string };
