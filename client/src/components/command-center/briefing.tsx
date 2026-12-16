@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Activity, ArrowRight, CheckCheck, Compass, GitBranch, Layers3, Lightbulb, Repeat2, ShieldCheck, Users, Workflow } from "lucide-react";
+import { Activity, ArrowRight, CheckCheck, Compass, GitBranch, Layers3, Lightbulb, Repeat2, ScrollText, ShieldCheck, Users, Workflow } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import type { CommandBriefing, CommandEntry } from "@shared/command-center";
@@ -64,10 +64,15 @@ export function StrategyBriefing({ briefing: b, entry, onEdit }: { briefing: Com
   let sectionCount = 0;
   const next = () => String(++sectionCount).padStart(2, "0");
   const visibleJumps = jumpLinks.filter(([id]) => id === "cc-creative" ? !!creativeSprint : id === "cc-delegation" ? !!delegation : id === "cc-capital" ? hasCapital || hasLoop : id === "cc-success" ? hasSuccess : true);
+  const logs = b.logs ?? [];
+  const logId = (title: string) => `cc-log-${slug(title)}`;
+  // Each log gets a jump link right after the ventures it follows.
+  const baseJumps: (readonly [string, string])[] = [...visibleJumps];
+  baseJumps.splice(baseJumps.findIndex(([id]) => id === "cc-ventures") + 1, 0, ...logs.map(log => [logId(log.title), log.label ?? log.title] as const));
   return <>
     <ReadingProgress />
     <Reveal><div className="cc-north"><p className="cc-kicker">Mission directive / north star</p><h3>{b.northStar}</h3><p className="cc-muted">{b.objective}</p></div></Reveal>
-    <nav className="cc-jump" aria-label="Jump to a section">{visibleJumps.map(([id, label]) => <button type="button" key={id} onClick={() => scrollToId(id, reduced)}>{label}</button>)}</nav>
+    <nav className="cc-jump" aria-label="Jump to a section">{baseJumps.map(([id, label]) => <button type="button" key={id} onClick={() => scrollToId(id, reduced)}>{label}</button>)}</nav>
     {b.metrics.length > 0 && <><p className="cc-kicker" style={{ marginBottom: 12 }}>Planning targets · not measured results</p><div className="cc-metrics">{b.metrics.map((m, i) => <Reveal className="cc-metric" key={i} delay={i * 0.08}><span className="cc-kicker">{m.label}</span><strong><CountUp text={m.value} /></strong><p>{m.context}</p></Reveal>)}</div></>}
     <div className="cc-two"><AttentionAllocation entry={entry} onEdit={onEdit} /><Section title="Operating principles" number={next()} icon={<ShieldCheck />} id="cc-principles"><PrincipleCards items={b.principles} /></Section></div>
     <Section title="Venture command map" number={next()} icon={<GitBranch />} id="cc-ventures">
@@ -83,6 +88,14 @@ export function StrategyBriefing({ briefing: b, entry, onEdit }: { briefing: Com
         <details><summary>Open action sequence · {business.actions.length} steps</summary><Flow items={business.actions} /></details>
       </motion.article>)}</div>
     </Section>
+    {logs.map((log, i) => <Section key={i} title={log.title} number={next()} icon={<ScrollText />} id={logId(log.title)}>
+      {log.kicker && <p className="cc-kicker">{log.kicker}</p>}
+      <p className="cc-muted" style={{ margin: "6px 0 18px" }}>{log.summary}</p>
+      {log.groups.map((group, g) => <article className="cc-business" key={g}>
+        <div className="cc-business-title"><div>{group.kicker && <p className="cc-kicker">{group.kicker}</p>}<h4>{group.heading}</h4></div></div>
+        <List items={group.items} />
+      </article>)}
+    </Section>)}
     {creativeSprint && <Section title="Creative sprint" number={next()} icon={<Lightbulb />} id="cc-creative">
       <div className="cc-decision" style={{ marginTop: 0, marginBottom: 18 }}><b>Planning budget · not spend to date</b>{creativeSprint.budget}</div>
       <p className="cc-kicker" style={{ marginBottom: 8 }}>Deliverables</p><List items={creativeSprint.deliverables} />

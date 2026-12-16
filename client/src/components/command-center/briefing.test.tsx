@@ -49,3 +49,31 @@ test("an imported briefing may leave those sections out", () => {
   assert.equal(commandImportSchema.safeParse(body).success, true);
   assert.equal(commandImportSchema.safeParse({ ...body, entry: { ...body.entry, briefing: { ...trimmed, funnel: undefined } } }).success, false, "the sections that stay are still required");
 });
+
+const log = {
+  title: "Example track", label: "Track", kicker: "Command log · next quarter", summary: "Why this track comes first.",
+  groups: [{ heading: "Own the follow-up", kicker: "Ownership", items: ["Chase every action item.", "Escalate when there is no reply."] }, { heading: "Keep it short", items: ["One page per audience."] }],
+};
+
+test("a log section shows its kicker, summary, headed groups and items, numbered in order after the ventures", () => {
+  const html = render({ ...trimmed, logs: [log] });
+  for (const text of ["Example track", "Command log · next quarter", "Why this track comes first.", "Own the follow-up", "Ownership", "Chase every action item.", "Escalate when there is no reply.", "Keep it short", "One page per audience."]) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.ok(html.indexOf("Venture command map") < html.indexOf("Example track") && html.indexOf("Example track") < html.indexOf("Conversion pathway"));
+  assert.deepEqual(numbers(html).filter((n) => /^\d+$/.test(n)), ["01", "02", "03", "04", "05"], "the log takes the next number and the rest follow");
+});
+
+test("a log gets a jump link, by its short label, right after Ventures", () => {
+  const html = render({ ...trimmed, logs: [log, { ...log, title: "Second track", label: undefined }] });
+  const jump = html.slice(html.indexOf('aria-label="Jump to a section"'), html.indexOf("</nav>"));
+  assert.ok(jump.indexOf(">Ventures<") < jump.indexOf(">Track<") && jump.indexOf(">Track<") < jump.indexOf(">Second track<") && jump.indexOf(">Second track<") < jump.indexOf(">Funnel<"));
+  assert.ok(html.includes('id="cc-log-example-track"'));
+});
+
+test("without logs nothing extra shows, and a log's shape is checked on import", () => {
+  assert.ok(!render(trimmed).includes("cc-log-"));
+  const body = (logs: unknown) => ({ format: "command-center/v1", ownerEmail: "owner@example.test", entry: { ...entry(trimmed as CommandBriefing), updatedAt: undefined, briefing: { ...trimmed, logs } } });
+  assert.equal(commandImportSchema.safeParse(body([log])).success, true);
+  assert.equal(commandImportSchema.safeParse(body([{ ...log, groups: [{ heading: "No items" }] }])).success, false);
+});

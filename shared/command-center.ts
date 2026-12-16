@@ -20,12 +20,18 @@ export type BusinessBranch = {
   name: string; role: string; status: string; thesis: string;
   pros: string[]; cons: string[]; actions: string[]; decision: string;
 };
+export type BriefingLog = {
+  title: string; label?: string; kicker?: string; summary: string;
+  groups: { heading: string; kicker?: string; items: string[] }[];
+};
 export type CommandBriefing = {
   northStar: string;
   objective: string;
   principles: string[];
   metrics: { label: string; value: string; context: string }[];
   businesses: BusinessBranch[];
+  // Free-form log sections (a titled summary plus headed lists), shown after the venture map.
+  logs?: BriefingLog[];
   // These sections can be left out of an entry; the page only shows the ones that are there.
   creativeSprint?: { budget: string; deliverables: string[]; concepts: string[]; avoid: string[] };
   funnel: string[];
@@ -48,6 +54,10 @@ export const commandBriefingSchema: z.ZodType<CommandBriefing> = z.object({
     name: shortText, role: shortText, status: shortText, thesis: shortText,
     pros: textList, cons: textList, actions: textList, decision: shortText,
   })).max(20),
+  logs: z.array(z.object({
+    title: shortText, label: z.string().max(40).optional(), kicker: shortText.optional(), summary: z.string().max(4000),
+    groups: z.array(z.object({ heading: shortText, kicker: shortText.optional(), items: textList })).max(20),
+  })).max(10).optional(),
   creativeSprint: z.object({ budget: shortText, deliverables: textList, concepts: textList, avoid: textList }).optional(),
   funnel: textList,
   diagnostics: z.array(z.object({ signal: shortText, interpretation: shortText })).max(30),
