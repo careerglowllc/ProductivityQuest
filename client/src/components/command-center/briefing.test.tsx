@@ -290,16 +290,16 @@ test("the Financial strategy category uses a dollar sign icon", () => {
   assert.ok(categories.includes('code: "01 / CAPITAL", icon: DollarSign }') && !categories.includes("Wallet"));
 });
 
-test("the planning targets are a compact one-row, three-column widget about a third of the board wide", () => {
+test("the planning targets are one row of three columns, across the full board width like every other section", () => {
   const metrics = [{ label: "One", value: "$1", context: "a" }, { label: "Two", value: "$2", context: "b" }, { label: "Three", value: "$3", context: "c" }];
   const html = render({ ...trimmed, metrics });
-  assert.match(html, /data-block="metrics" class="cc-block cc-block-full cc-block-narrow/);
+  assert.match(html, /data-block="metrics" class="cc-block cc-block-full( |")/, "a full-width block");
+  assert.ok(!html.includes("cc-block-narrow"), "not squeezed to a fraction of the width any more");
   assert.equal((html.match(/class="cc-metric"/g) ?? []).length, 3);
-  assert.ok(!html.includes('data-block="principles" class="cc-block cc-block-full cc-block-narrow'), "only the targets are narrow");
   const css = readFileSync(new URL("./command-center.css", import.meta.url), "utf8");
-  assert.ok(css.includes(".cc-block-narrow { justify-self:start; width:33.34%;"));
-  assert.ok(css.includes(".cc-block-narrow .cc-metrics { grid-template-columns:repeat(3,minmax(0,1fr));"), "three columns in one row");
-  assert.ok(css.includes("@media (max-width:1000px) { .cc-board-grid { grid-template-columns:1fr; } .cc-block-half > .cc-panel { height:auto; } .cc-block-narrow { width:100%; } }"), "full width when the page is narrow");
+  assert.ok(css.includes(".cc-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr));"), "three columns, so three targets share one row");
+  assert.ok(!css.includes("cc-block-narrow"), "and no narrow-widget styles left to shrink the type");
+  assert.ok(css.includes("@media (max-width:600px) { .cc-metrics { grid-template-columns:1fr; } }"), "stacked on a phone");
 });
 
 test("the Command Center says it is the strategic planning journal, in a tag under the title, above the unchanged subheader copy", () => {
