@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildAccomplishmentsCSVExport } from "./accomplishments";
 
 const csv = () => buildAccomplishmentsCSVExport().content;
@@ -40,4 +41,14 @@ test("the December 2026 curtain rod timeline entry lists each step", () => {
   assert.ok(row, "entry is present");
   assert.ok(row.startsWith('"2026"') && row.includes('"practical"'));
   for (const step of ["drywall", "stud finder", "live wires", "better stud finder", "plaster", "pliers", "drywall inserts", "hammer", "ladder", "December 2026"]) assert.ok(row.includes(step), step);
+});
+
+test("the December 2026 Austin move is one entry with its story in paragraphs, on one CSV row", () => {
+  const rows = csv().split("\n").filter(line => line.includes('"Moved to Austin, Texas"'));
+  assert.equal(rows.length, 1);
+  const row = rows[0];
+  assert.ok(row.startsWith('"2026"') && row.includes('"life"'));
+  for (const idea of ["knowledge", "wisdom", "mental health", "still young", "fit", "money", "energy", "ground zero", "December 2026"]) assert.ok(row.includes(idea), idea);
+  const source = readFileSync(new URL("./accomplishments.tsx", import.meta.url), "utf8");
+  assert.equal((source.match(/whitespace-pre-line/g) ?? []).length, 2, "cards and the detail window keep paragraph breaks");
 });

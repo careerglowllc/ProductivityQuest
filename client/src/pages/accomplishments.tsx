@@ -86,7 +86,7 @@ const ACCOMPLISHMENTS: Accomplishment[] = [
   { year: 2026, title: "Learned to Change Car Oil", detail: "Added another practical self-reliance tool to the belt. Less dependency, more capability.", category: "practical", emoji: "🛢️" },
   { year: 2026, title: "First Time in Texas (April 2026)", detail: "Visited Texas for the first time, around April 2026. A first look at a state and culture that would end up meaning a lot more just months later. (Around April 2026.)", category: "adventure", emoji: "🤠" },
   { year: 2026, title: "Cross-Country Road Trip — California to Texas", detail: "Did my first real road trip halfway across the country, driving from California all the way to Texas. Hours of open highway, changing landscapes, and the kind of self-reliance and endurance that only comes from putting real miles behind the wheel.", category: "adventure", emoji: "🚙" },
-  { year: 2026, title: "Moved to Austin, Texas", detail: "Made the move and relocated to Austin, Texas — a major life and geography reset after years rooted in the Bay Area. A deliberate bet on a new city, a new cost of living, and a new chapter.", category: "life", emoji: "🏙️" },
+  { year: 2026, title: "Moved to Austin, Texas", detail: "Made the move and relocated to Austin, Texas — a major life and geography reset after years rooted in the Bay Area. A deliberate bet on a new city, a new cost of living, and a new chapter.\n\nThis is the exciting part: I'm arriving with everything I've learned. All the knowledge, the hard-won wisdom, and the mental health work I've put in come with me, and now they get a brand-new place to be used in, with nobody's old expectations of who I am.\n\nI'm still young. I'm fit, I have money, I have energy, and I have wisdom — a rare combination to have at the same time. Austin is ground zero: a clean starting point to become exactly who I want to be and build the life I want to live. (December 2026.)", category: "life", emoji: "🏙️" },
   { year: 2026, title: "First Time in India", detail: "Traveled to India for the first time. An intense, sensory-overloading, completely immersive introduction to one of the oldest and most populous civilizations on Earth — culture, food, chaos, and history all at once.", category: "adventure", emoji: "🇮🇳" },
   { year: 2026, title: "Tony Robbins Speaking Event", detail: "Attended a Tony Robbins live event — the energy, the crowd psychology, the intensity of it all firsthand. A deliberate exposure to peak-state personal development culture and what large-scale motivational work actually looks like in person.", category: "mindset", emoji: "🔥" },
   { year: 2026, title: "Learned to Draft Business Contracts & Legal Documents", detail: "Took something that felt intimidating and gatekept — legal contracts and business documents — and fully demystified it. Learned all three approaches: drafting from scratch, using quality online templates, and knowing when and how to engage an actual lawyer. Covered contracts, policies, terms of service, NDAs, and more. Now able to handle legal documentation for any business need without being dependent on or intimidated by the legal system. A massively enabling skill for anyone running a business, renting property, or operating in a world where agreements matter. No more feeling like you need someone else's permission to protect yourself.", category: "practical", emoji: "📜" },
@@ -129,7 +129,7 @@ export function buildAccomplishmentsCSVExport(): CSVExport {
       const duration = yearEnd - item.year + 1;
       const timeSpan = item.yearEnd ? `${item.year}–${item.yearEnd}` : String(item.year);
       const catLabel = CATEGORIES[item.category].label;
-      return [item.year, yearEnd, item.title, item.category, catLabel, item.emoji, item.detail, duration, timeSpan].map(v => escape(String(v))).join(",");
+      return [item.year, yearEnd, item.title, item.category, catLabel, item.emoji, item.detail.replace(/\n+/g, " "), duration, timeSpan].map(v => escape(String(v))).join(",");
     });
   const csv = [headers.map(h => `"${h}"`).join(","), ...rows].join("\n");
   return { folder: "Accomplishments", filename: "accomplishments.csv", content: csv };
@@ -359,7 +359,7 @@ export default function AccomplishmentsPage() {
                                 </div>
                                 {isExpanded ? (
                                   <>
-                                    <p className="text-slate-300 text-xs mt-2 leading-relaxed">{item.detail}</p>
+                                    <p className="text-slate-300 text-xs mt-2 leading-relaxed whitespace-pre-line">{item.detail}</p>
                                     <AccomplishmentFiles itemKey={accomplishmentKey(item)} title={item.title} />
                                   </>
                                 ) : (
@@ -456,7 +456,7 @@ export default function AccomplishmentsPage() {
                       </div>
                     </div>
                     <div className="border-t border-slate-700/60 mb-4" />
-                    <p className="text-slate-300 text-sm leading-relaxed">{modalItem.detail}</p>
+                    <p className="text-slate-300 text-sm leading-relaxed whitespace-pre-line">{modalItem.detail}</p>
                     <AccomplishmentFiles itemKey={accomplishmentKey(modalItem)} title={modalItem.title} />
                   </div>
                 </div>
