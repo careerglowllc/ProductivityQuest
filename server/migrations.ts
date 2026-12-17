@@ -166,6 +166,25 @@ export async function runStartupMigrations() {
       CREATE INDEX IF NOT EXISTS "IDX_command_recycled_user" ON command_recycled (user_id, deleted_at)
     `;
 
+    // Migration: private files attached to things (accomplishments), encrypted, one account each (see server/user-files.ts).
+    await sql`
+      CREATE TABLE IF NOT EXISTS user_files (
+        id VARCHAR PRIMARY KEY,
+        user_id VARCHAR NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        scope TEXT NOT NULL,
+        item_key TEXT NOT NULL,
+        name TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        key_id TEXT NOT NULL,
+        data TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await sql`
+      CREATE INDEX IF NOT EXISTS "IDX_user_files_user" ON user_files (user_id, scope, item_key)
+    `;
+
     // Migration: The "Housing" financial item category was always the Rocklin rental
     // property's costs, not personal housing — rename it so it's grouped with Investments
     // instead of Expenses, and free up "Personal Housing" as its own expense category.

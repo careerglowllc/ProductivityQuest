@@ -23,7 +23,8 @@ export interface OpenPdf { doc: PDFDocumentProxy; close: () => Promise<void> }
 /** Opens a stored PDF. Call `close` when done, to release the document and its worker. */
 export async function openPdf(dataUrl: string): Promise<OpenPdf> {
   const lib = await loadPdfJs();
-  const task = lib.getDocument({ data: dataUrlToBytes(dataUrl) });
+  // No XFA forms or scripting: a PDF is only ever drawn, never run.
+  const task = lib.getDocument({ data: dataUrlToBytes(dataUrl), enableXfa: false });
   try {
     return { doc: await task.promise, close: () => task.destroy() };
   } catch (error) {

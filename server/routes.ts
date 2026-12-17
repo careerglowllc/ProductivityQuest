@@ -22,6 +22,9 @@ import { registerSmartFocus } from "./smart-focus";
 import { focusStore, FOCUS_KEY_PREFIX } from "./smart-focus-store";
 import { adviseFocus } from "./smart-focus-openai";
 import { registerFitnessAi } from "./fitness-ai";
+import { registerUserFiles } from "./user-files";
+import { fileStore, FILES_TERMS_KEY } from "./user-files-store";
+import { checkInlineAttachments } from "./file-safety";
 import { planChildren, type ChildrenChoice } from "@shared/questline-delete";
 import { localDay } from "@shared/due-date-rollover";
 import { isRawDueDateCopy, defaultSlot, slotForCalendar, slotForNewDueDate } from "@shared/calendar-slot";
@@ -74,6 +77,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerCommandCenter(app, requireAuth, commandStore);
   registerSmartFocus(app, requireAuth, focusStore, adviseFocus);
   registerFitnessAi(app, requireAuth);
+  registerUserFiles(app, requireAuth, fileStore);
   const purgeExpiredCompletedTasks = async () => {
     try {
       const purged = await storage.purgeExpiredCompletedTaskDeletions();
@@ -594,7 +598,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.session.userId;
       const data = await storage.getUserData(userId);
       // Command Center uses its own authenticated API, not the localStorage mirror.
-      res.json(Object.fromEntries(Object.entries(data).filter(([key]) => !key.startsWith(COMMAND_KEY_PREFIX) && !key.startsWith(COMMAND_OVERVIEW_PREFIX) && !key.startsWith(FOCUS_KEY_PREFIX))));
+      res.json(Object.fromEntries(Object.entries(data).filter(([key]) => !key.startsWith(COMMAND_KEY_PREFIX) && !key.startsWith(COMMAND_OVERVIEW_PREFIX) && !key.startsWith(FOCUS_KEY_PREFIX) && key !== FILES_TERMS_KEY)));
     } catch (error) {
       console.error('Error fetching user data:', error);
       res.status(500).json({ error: 'Failed to fetch user data' });
@@ -806,6 +810,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Unknown reminder timing.", code: "INVALID_REMINDER_MODE" });
       }
       const taskData = insertTaskSchema.parse(bodyData);
+      const inline = checkInlineAttachments(taskData.attachments);
+      if (!inline.ok) return res.status(400).json({ error: inline.message, code: "INVALID_ATTACHMENT" });
+      if (inline.attachments) taskData.attachments = inline.attachments;
       const dateError = validateQuestDates(taskData);
       if (dateError) return res.status(400).json({ error: dateError, code: "INVALID_QUEST_DATES" });
       const task = await storage.createTask(taskData);
@@ -966,6 +973,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updateData = insertTaskSchema.partial().parse(bodyData);
       const existing = await storage.getTask(id, userId);
       if (!existing) return res.status(404).json({ error: "Task not found" });
+      if (updateData.attachments !== undefined) {
+        // Attachments the quest already had pass as they are; only new ones are checked and cleaned.
+        const inline = checkInlineAttachments(updateData.attachments, existing.attachments ?? []);
+        if (!inline.ok) return res.status(400).json({ error: inline.message, code: "INVALID_ATTACHMENT" });
+        updateData.attachments = inline.attachments;
+      }
       if (existing.recycledReason === "pending-permanent-delete") {
         return res.status(409).json({
           error: "Task is pending permanent deletion; use Undo to restore it",

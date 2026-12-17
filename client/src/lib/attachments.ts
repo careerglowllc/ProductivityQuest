@@ -4,6 +4,8 @@
 // This keeps everything in the database so attachments persist across server
 // redeploys and work identically on web + iOS (which share the hosted origin).
 
+import { INLINE_IMAGE_TYPES, INLINE_VIDEO_TYPES } from "@shared/user-files";
+
 export type AttachmentType = "image" | "video" | "pdf";
 
 export interface QuestAttachment {
@@ -37,8 +39,9 @@ export function formatBytes(bytes: number): string {
 
 /** Returns the attachment type for a File, or null if it isn't a supported image, video or PDF. */
 export function getMediaType(file: File): AttachmentType | null {
-  if (file.type.startsWith("image/")) return "image";
-  if (file.type.startsWith("video/")) return "video";
+  // Only the kinds the server keeps: no SVG (it can carry scripts) or other unusual formats.
+  if (INLINE_IMAGE_TYPES.test(file.type)) return "image";
+  if (INLINE_VIDEO_TYPES.test(file.type)) return "video";
   // Some browsers and drag sources leave a PDF's type empty or generic, so fall back on the extension.
   const typeUnknown = !file.type || file.type === "application/octet-stream";
   if (/^application\/(x-)?pdf$/i.test(file.type) || (typeUnknown && /\.pdf$/i.test(file.name))) return "pdf";

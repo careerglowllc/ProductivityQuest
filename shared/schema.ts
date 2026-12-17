@@ -164,6 +164,25 @@ export const userKv = pgTable(
   ],
 );
 
+// Private files attached to things in the app (accomplishments). `data` is the encrypted file (AES-256-GCM, base64),
+// never the file as uploaded; see server/user-files.ts.
+export const userFiles = pgTable(
+  "user_files",
+  {
+    id: varchar("id").primaryKey(),
+    userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    scope: text("scope").notNull(),
+    itemKey: text("item_key").notNull(),
+    name: text("name").notNull(),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    keyId: text("key_id").notNull(),
+    data: text("data").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("IDX_user_files_user").on(table.userId, table.scope, table.itemKey)],
+);
+
 // Command Center's Recycled bin: deleted entries (with a full copy in `data`) and deleted sections of entries.
 export const commandRecycled = pgTable(
   "command_recycled",

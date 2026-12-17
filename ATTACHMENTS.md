@@ -60,3 +60,21 @@ The PDF viewer shows at most the first 50 pages and says so for longer files; do
 ## Tests
 
 `npm run test:unit` runs `client/src/lib/attachments.test.ts` and `client/src/lib/pdf-render.test.ts`. Manual steps: [ATTACHMENTS_TEST_CASES.md](ATTACHMENTS_TEST_CASES.md).
+
+## Accomplishment files (private file store)
+
+Expanded accomplishment cards (and the horizontal view's detail window) have an **Attach** button for PNG, JPG and PDF files. Collapsed cards and bars show a paperclip with the file count.
+
+- **Notice first.** Before the first upload, and whenever the notice's version (`UPLOAD_TERMS_VERSION` in `shared/user-files.ts`) changes, an "I understand and agree" notice must be accepted. It covers allowed files, not uploading sensitive personal information, ownership, privacy, the "as is" / not-liable terms and keeping your own copies. Acceptance is stored per account (`user_kv` key `files-terms`, not synced to the browser).
+- **Per account.** Files live in the `user_files` table, tied to the user (deleted with the account). Every read, list and delete is filtered by the signed-in user; another account's file id returns 404.
+- **Checked by content.** The server identifies files from their bytes (not name or claimed type), enforces 8 MB images / 10 MB PDFs, 10 files per item, 500 files / 300 MB per account, and 60 uploads per 10 minutes per account. Photo metadata (EXIF GPS, camera, XMP, IPTC, comments, PNG text chunks) is removed; orientation and colour profile are kept. PDFs with JavaScript, launch actions, embedded files, rich media or XFA are refused. File names are cleaned.
+- **Encrypted at rest.** AES-256-GCM with a fresh nonce per file, bound to `userId:fileId`, so a copied or moved row doesn't decrypt. Key from `FILE_ENCRYPTION_KEY` (recommended) or derived from `SESSION_SECRET`; older keys keep working when a new one is added.
+- **Served safely.** Only to the owner, as `attachment` with `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Cross-Origin-Resource-Policy: same-origin`, `no-store` caching and no referrer. The app fetches the bytes and previews them itself; PDFs are drawn by PDF.js without XFA or scripting.
+- **Cross-site protection.** Uploads, deletes and accepting the notice need the `x-pq-upload: 1` header, which another site's form or image cannot send, on top of the SameSite session cookie. File API responses are not written to the request log.
+- **Removing** asks first and offers Undo for 8 seconds; the file is deleted from the server after that.
+
+Quest attachments (data URLs saved with the quest) now go through the same checks when new: an allowlist of image/video/PDF types (no SVG), magic-byte checks for PNG/JPG/PDF/GIF/WebP, size limits, metadata removal for JPG/PNG and the risky-PDF check. Attachments a quest already had are left as they are.
+
+Not covered: HEIC/WebP metadata isn't removed (quests only), and journal attachments stored in synced browser data don't go through the server checks.
+
+Tests: `server/file-safety.test.ts`, `server/file-crypto.test.ts`, `server/user-files.test.ts`, `client/src/lib/user-files.test.ts`.

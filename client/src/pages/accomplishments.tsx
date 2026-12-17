@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useTheme } from "@/contexts/theme-context";
-import { TrendingUp, ArrowLeft, Download } from "lucide-react";
+import { TrendingUp, ArrowLeft, Download, Paperclip } from "lucide-react";
 import { Link } from "wouter";
 import type { CSVExport } from "@/lib/csv-export";
+import { AccomplishmentFiles, useAccomplishmentFiles } from "@/components/accomplishment-files";
+import { accomplishmentKey } from "@/lib/user-files";
 
 type AccomplishmentCategory = "practical" | "mindset" | "life" | "adventure" | "career" | "health" | "relationships" | "financial";
 
@@ -153,6 +155,10 @@ export default function AccomplishmentsPage() {
   const [viewMode, setViewMode] = useState<'vertical' | 'horizontal'>('vertical');
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const [modalItem, setModalItem] = useState<Accomplishment | null>(null);
+  const { data: files = [] } = useAccomplishmentFiles();
+  const fileCounts = new Map<string, number>();
+  for (const file of files) fileCounts.set(file.itemKey, (fileCounts.get(file.itemKey) ?? 0) + 1);
+  const fileCount = (item: Accomplishment) => fileCounts.get(accomplishmentKey(item)) ?? 0;
 
   const years = Array.from(new Set(ACCOMPLISHMENTS.map(a => a.year))).sort((a, b) => a - b);
 
@@ -352,9 +358,19 @@ export default function AccomplishmentsPage() {
                                   </span>
                                 </div>
                                 {isExpanded ? (
-                                  <p className="text-slate-300 text-xs mt-2 leading-relaxed">{item.detail}</p>
+                                  <>
+                                    <p className="text-slate-300 text-xs mt-2 leading-relaxed">{item.detail}</p>
+                                    <AccomplishmentFiles itemKey={accomplishmentKey(item)} title={item.title} />
+                                  </>
                                 ) : (
-                                  <p className="text-slate-500 text-[10px] mt-1">tap to expand</p>
+                                  <p className="text-slate-500 text-[10px] mt-1 flex items-center gap-2">
+                                    tap to expand
+                                    {fileCount(item) > 0 && (
+                                      <span className="inline-flex items-center gap-0.5 text-yellow-300/70" aria-label={`${fileCount(item)} attached file${fileCount(item) === 1 ? "" : "s"}`}>
+                                        <Paperclip className="h-3 w-3" aria-hidden />{fileCount(item)}
+                                      </span>
+                                    )}
+                                  </p>
                                 )}
                               </div>
                             </div>
@@ -420,7 +436,7 @@ export default function AccomplishmentsPage() {
               {modalItem && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setModalItem(null)}>
                   <div
-                    className="relative max-w-lg w-full rounded-2xl border shadow-2xl p-6 bg-slate-900"
+                    className="relative max-w-lg w-full max-h-[90vh] overflow-y-auto rounded-2xl border shadow-2xl p-6 bg-slate-900"
                     style={{ borderColor: CATEGORIES[modalItem.category].color + '50', boxShadow: `0 0 40px ${CATEGORIES[modalItem.category].color}20` }}
                     onClick={e => e.stopPropagation()}
                   >
@@ -441,6 +457,7 @@ export default function AccomplishmentsPage() {
                     </div>
                     <div className="border-t border-slate-700/60 mb-4" />
                     <p className="text-slate-300 text-sm leading-relaxed">{modalItem.detail}</p>
+                    <AccomplishmentFiles itemKey={accomplishmentKey(modalItem)} title={modalItem.title} />
                   </div>
                 </div>
               )}
@@ -503,6 +520,11 @@ export default function AccomplishmentsPage() {
                             <div className="flex items-center gap-2 px-2 h-full overflow-hidden">
                               <span className="text-base shrink-0 leading-none">{item.emoji}</span>
                               <p className="font-semibold text-[11px] leading-tight truncate" style={{ color: cat.color }}>{item.title}</p>
+                              {fileCount(item) > 0 && (
+                                <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 text-[10px] text-yellow-300/80" aria-label={`${fileCount(item)} attached file${fileCount(item) === 1 ? "" : "s"}`}>
+                                  <Paperclip className="h-3 w-3" aria-hidden />{fileCount(item)}
+                                </span>
+                              )}
                             </div>
                           </div>
                         );

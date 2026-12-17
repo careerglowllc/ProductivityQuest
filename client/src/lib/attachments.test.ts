@@ -38,6 +38,15 @@ test("other documents are still turned away, including a PDF-named file that say
   assert.equal(validateMediaFile(file("a.txt", "text/plain")), '"a.txt" isn\'t a supported image, video or PDF.');
 });
 
+test("only the picture and video types the server keeps are taken: no SVG, which can carry scripts", () => {
+  for (const [name, type] of [["logo.svg", "image/svg+xml"], ["icon.ico", "image/x-icon"], ["film.mkv", "video/x-matroska"], ["page.html", "text/html"]]) {
+    assert.equal(getMediaType(file(name, type)), null, `${name} (${type})`);
+  }
+  for (const [name, type] of [["a.jpg", "image/jpeg"], ["a.gif", "image/gif"], ["a.webp", "image/webp"], ["a.heic", "image/heic"], ["a.mov", "video/quicktime"], ["a.webm", "video/webm"]]) {
+    assert.notEqual(getMediaType(file(name, type)), null, `${name} (${type})`);
+  }
+});
+
 test("each kind has its own size limit and message", () => {
   assert.equal(MAX_PDF_BYTES, 10 * 1024 * 1024);
   assert.equal(validateMediaFile(file("a.pdf", "application/pdf", MAX_PDF_BYTES)), null, "exactly the limit is fine");

@@ -106,6 +106,10 @@ interface AttachmentAreaProps {
    * Off by default, so the other places that use this area (journal, drafts) behave as before.
    */
   confirmRemove?: boolean;
+  /** Offer its own paperclip and drag-and-drop. Off where files are added some other way (the private file store). */
+  pickable?: boolean;
+  /** What the files belong to, in the remove question: "will be taken off this quest". */
+  itemNoun?: string;
   className?: string;
 }
 
@@ -125,6 +129,8 @@ export function AttachmentArea({
   disabled = false,
   showHint = true,
   confirmRemove = false,
+  pickable = true,
+  itemNoun = "quest",
   className,
 }: AttachmentAreaProps) {
   const { toast, dismiss } = useToast();
@@ -144,7 +150,7 @@ export function AttachmentArea({
 
   const addFiles = useCallback(
     async (files: FileList | File[]) => {
-      if (disabled) return;
+      if (disabled || !pickable) return;
       const list = Array.from(files);
       if (list.length === 0) return;
       setIsProcessing(true);
@@ -164,7 +170,7 @@ export function AttachmentArea({
         setIsProcessing(false);
       }
     },
-    [attachments, disabled, onChange, toast],
+    [attachments, disabled, onChange, pickable, toast],
   );
 
   const handleDrop = useCallback(
@@ -183,14 +189,14 @@ export function AttachmentArea({
 
   const handleDragEnter = useCallback(
     (e: React.DragEvent) => {
-      if (disabled) return;
+      if (disabled || !pickable) return;
       // Only react to actual file drags, not text selections.
       if (!Array.from(e.dataTransfer?.types || []).includes("Files")) return;
       e.preventDefault();
       dragDepth.current += 1;
       setIsDragging(true);
     },
-    [disabled],
+    [disabled, pickable],
   );
 
   const handleDragOver = useCallback(
@@ -297,7 +303,7 @@ export function AttachmentArea({
         {children}
 
         {/* Subtle paperclip — opens the file picker */}
-        {!disabled && (
+        {!disabled && pickable && (
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
@@ -315,7 +321,7 @@ export function AttachmentArea({
         )}
 
         {/* Drag overlay */}
-        {isDragging && !disabled && (
+        {isDragging && !disabled && pickable && (
           <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center rounded-md border-2 border-dashed border-yellow-400/70 bg-slate-900/80 backdrop-blur-sm">
             <Paperclip className="mb-1 h-6 w-6 text-yellow-300" />
             <span className="text-sm font-medium text-yellow-200">Drop image, video or PDF to embed</span>
@@ -426,7 +432,7 @@ export function AttachmentArea({
             <AlertDialogHeader>
               <AlertDialogTitle className="font-serif text-yellow-100">Remove this attachment?</AlertDialogTitle>
               <AlertDialogDescription className="text-slate-400">
-                <span className="break-all font-medium text-yellow-200">{pendingRemove?.name}</span> will be taken off this quest.
+                <span className="break-all font-medium text-yellow-200">{pendingRemove?.name}</span> will be taken off this {itemNoun}.
                 You can undo it for {UNDO_REMOVE_MS / 1000} seconds afterwards.
               </AlertDialogDescription>
             </AlertDialogHeader>
