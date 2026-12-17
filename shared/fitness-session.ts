@@ -82,6 +82,52 @@ export const isLeftoverWorkoutDraft = (draft: WorkoutDraft, log: readonly Workou
 // A day left open from an earlier date.
 export const isStaleDraft = (draft: SessionDraft<{ date: string }>, today: string): boolean => !draft.reopened && draft.date < today;
 
+// ── Earlier days left open ──────────────────────────────────────────────────
+// A day last changed on an earlier date is no longer the day being logged: today's starts fresh, and that one waits to
+// be marked complete or discarded. Before, it stayed the open day forever, so every message on a later date was added
+// to it (the AI keeps the open day's date) and ending it never gave today its own log. The wait keeps a workout that
+// runs past midnight open.
+export const LEFT_OPEN_AFTER_MS = 3 * 60 * 60_000;
+export const MAX_UNENDED_DAYS = 10;
+const localDayOf = (time: Date) => `${time.getFullYear()}-${String(time.getMonth() + 1).padStart(2, "0")}-${String(time.getDate()).padStart(2, "0")}`;
+
+export function isLeftOpen(draft: SessionDraft<{ date: string }>, now: Date): boolean {
+  const last = new Date(draft.updatedAt);
+  if (Number.isNaN(last.getTime())) return true;
+  return localDayOf(last) < localDayOf(now) && now.getTime() - last.getTime() >= LEFT_OPEN_AFTER_MS;
+}
+
+// A day that was ended or discarded, by its id and its last change. A copy of it sent back by another device (or by a
+// sync queue that had not gone up yet) is dropped instead of opening again; the same saved day opened again later, with
+// newer changes, is not.
+export interface ClosedMark { id: string; at: string }
+export const MAX_CLOSED_MARKS = 60;
+export const isClosed = (draft: SessionDraft<{ date: string }>, marks: readonly ClosedMark[]): boolean =>
+  marks.some((m) => m.id === draft.id && draft.updatedAt <= m.at);
+export function closeMark(marks: readonly ClosedMark[], draft: SessionDraft<{ date: string }>): ClosedMark[] {
+  const at = marks.filter((m) => m.id === draft.id).reduce((latest, m) => (m.at > latest ? m.at : latest), draft.updatedAt);
+  return [...marks.filter((m) => m.id !== draft.id), { id: draft.id, at }].slice(-MAX_CLOSED_MARKS);
+}
+
+export interface OpenDays<T extends { date: string }> { open: SessionDraft<T> | null; unended: SessionDraft<T>[] }
+
+// Sorts out what is stored: the day being logged, and the earlier days left open, each once and newest first. A day
+// that was ended or discarded, here or on another device, is dropped.
+export function settleOpenDays<T extends { date: string }>(
+  stored: OpenDays<T>, marks: readonly ClosedMark[], now: Date, isDone: (draft: SessionDraft<T>) => boolean = () => false,
+): OpenDays<T> {
+  const live = (draft: SessionDraft<T>) => !isClosed(draft, marks) && !isDone(draft);
+  const open = stored.open && live(stored.open) && !isLeftOpen(stored.open, now) ? stored.open : null;
+  const byId = new Map<string, SessionDraft<T>>();
+  for (const draft of [...stored.unended, ...(stored.open && stored.open !== open ? [stored.open] : [])]) {
+    if (!live(draft) || draft.id === open?.id) continue;
+    const seen = byId.get(draft.id);
+    if (!seen || draft.updatedAt > seen.updatedAt) byId.set(draft.id, draft);
+  }
+  const unended = Array.from(byId.values()).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_UNENDED_DAYS);
+  return { open, unended };
+}
+
 // Rejects anything stored under the draft key that does not look like a draft, so a damaged value never breaks the page.
 export function parseDraft<T extends { date: string }>(raw: string | null, valid: (summary: unknown) => summary is T): SessionDraft<T> | null {
   if (!raw) return null;

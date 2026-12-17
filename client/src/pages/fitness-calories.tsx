@@ -17,10 +17,12 @@ import {
 } from "@/lib/calorie-log";
 import { addMealToDay, dayFoodDetails, mealFromLogged, recentMeals, removeMealEverywhere, removeMealFromDay, NUTRIENT_INFO, type NutrientKey } from "@shared/fitness-log";
 import { aggregateNutrition, formatDateShort, monthLabel, type Granularity } from "@/lib/nutrition-chart";
-import { draftAfterRefresh, isLeftoverMealDraft, newDraft, type MealDraft } from "@shared/fitness-session";
+import { isLeftoverMealDraft, newDraft, type MealDraft } from "@shared/fitness-session";
 import { subscribeUserDataRefresh } from "@/lib/synced-storage";
 import { FitnessSessionPanel } from "@/components/fitness/session-panel";
-import { loadMealDraft, saveMealDraft } from "@/lib/fitness-draft";
+import { loadMealDraft, mealDays } from "@/lib/fitness-draft";
+import { useOpenDays } from "@/hooks/use-open-days";
+import { UnendedDays } from "@/components/fitness/unended-days";
 import { localToday, type FitnessDraft } from "@/lib/fitness-entry";
 import { TodayStrip } from "@/components/fitness/today-strip";
 import { CalorieStats } from "@/components/fitness/stats-card";
@@ -56,8 +58,11 @@ export default function FitnessCaloriesPage() {
   const { isDark } = useTheme();
   const { toast, dismiss } = useToast();
   const [log, setLog] = useState<DayLog[]>(() => loadLog());
-  // The day's food being built up. It is saved after every change and only reaches the charts when the day is ended.
-  const [draft, setDraft] = useState<MealDraft | null>(() => loadMealDraft());
+  // The day's food being built up (today's, or a saved day opened again). It is saved after every change and only reaches
+  // the charts when the day is ended. A day left open from an earlier date waits below the heading until it is marked
+  // complete or discarded, and is dropped once it is in the log (a copy another device sent back).
+  const days = useOpenDays(mealDays, (d) => isLeftoverMealDraft(d, log), log);
+  const draft = days.draft;
   const [granularity, setGranularity] = useState<Granularity>("day");
   const [nutrient, setNutrient] = useState<NutrientKey>("calcium");
 
@@ -71,23 +76,14 @@ export default function FitnessCaloriesPage() {
     saveCalorieLog(next);
   }
 
-  // Another device may have saved days, or added to, ended or replaced the open day. Both are read again after every
-  // sync, so a page left open for days shows them and never saves its older copy over them.
+  // Another device may have saved days. The log is read again after every sync, so a page left open for days shows them
+  // and never saves its older copy over them (the open days follow in useOpenDays).
   useEffect(() => subscribeUserDataRefresh(() => {
     const saved = readStoredCalorieLog();
     if (saved) setLog((current) => (JSON.stringify(current) === JSON.stringify(saved) ? current : saved));
-    setDraft((current) => draftAfterRefresh(current, loadMealDraft()));
   }), []);
 
-  function updateDraft(next: MealDraft | null) {
-    setDraft(next);
-    saveMealDraft(next);
-  }
-
-  // A copy of a day that was already ended (a device that still had it open sent it back) is not an open day.
-  useEffect(() => {
-    if (draft && isLeftoverMealDraft(draft, log)) updateDraft(null);
-  }, [draft, log]); // eslint-disable-line react-hooks/exhaustive-deps
+  const updateDraft = (next: MealDraft | null) => days.setOpen(next);
 
   // Ending the day writes its food into that day's totals as one entry. A day that was reopened replaces what it saved
   // before, even when it was moved to another date. Ending the day also marks it as everything eaten that day. It is
@@ -98,12 +94,23 @@ export default function FitnessCaloriesPage() {
     const meal = { ...finished.summary, dayComplete: true };
     const next = addMealToDay(removeMealEverywhere(readStoredCalorieLog() ?? log, finished.id), meal, finished.id, new Date().toISOString(), finished.messages.join("\n"));
     persistLog(next);
-    updateDraft(null);
+    days.close(finished);
     toast({
       title: `${finished.reopened ? "Updated" : "Saved"} ${Math.round(meal.totals.calories).toLocaleString()} kcal for ${formatDateFull(meal.date)}`,
       description: "It now shows in your charts.",
       duration: 8000,
       action: <ToastAction altText="Edit again" onClick={() => { dismiss(); reopen(finished.id, next); }}>Edit again</ToastAction>,
+    });
+  }
+
+  // Throws away an earlier day that was never ended, with a moment to take it back.
+  function discardEarlier(done: FitnessDraft) {
+    const earlier = done as MealDraft;
+    days.close(earlier);
+    toast({
+      title: `Discarded the ${formatDateFull(earlier.date)} food log`,
+      duration: 8000,
+      action: <ToastAction altText="Undo" onClick={() => { dismiss(); days.restore(earlier); }}>Undo</ToastAction>,
     });
   }
 
@@ -155,6 +162,8 @@ export default function FitnessCaloriesPage() {
   // The goals widget sits right under the entry box and is the open day's live summary and controls: its bars come from the log
   // plus the open day, for the day being logged (today unless the day was moved).
   const panel = (
+    <>
+    <UnendedDays kind="meal" days={days.unended} onComplete={endDay} onDiscard={discardEarlier} />
     <FitnessSessionPanel
       kind="meal"
       accent="#F87171"
@@ -165,6 +174,7 @@ export default function FitnessCaloriesPage() {
       onEnd={endDay}
       below={(parts, updating) => <DailyGoals day={previewLog.find((d) => d.date === (draft?.date ?? today))} today={today} parts={parts} updating={updating} />}
     />
+    </>
   );
   const statsWidget = <CalorieStats week={week} today={today} goal={CALORIE_GOAL} accent="#F87171" allTime={allTime} />;
 

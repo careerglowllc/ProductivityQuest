@@ -80,3 +80,22 @@ test("reading the calorie log for a save or a sync never hands back the sample d
   fakeStorage({ failReads: true });
   assert.equal(readStoredCalorieLog(), null, "blocked storage never throws");
 });
+
+test("earlier days left open and closed marks are kept per kind, under the synced prefixes, and bad values are ignored", async () => {
+  const { WORKOUT_UNENDED_KEY, WORKOUT_CLOSED_KEY, MEAL_UNENDED_KEY, MEAL_CLOSED_KEY, workoutDays, mealDays } = await import("./fitness-draft");
+  assert.ok(WORKOUT_UNENDED_KEY.startsWith("workout-") && WORKOUT_CLOSED_KEY.startsWith("workout-"));
+  assert.ok(MEAL_UNENDED_KEY.startsWith("calories-") && MEAL_CLOSED_KEY.startsWith("calories-"));
+  const data = fakeStorage();
+  const day = newDraft("lift-1", now, "x", workout);
+  workoutDays.saveUnended([day]);
+  workoutDays.saveMarks([{ id: "lift-0", at: now.toISOString() }]);
+  assert.deepEqual(workoutDays.loadUnended(), [day]);
+  assert.deepEqual(workoutDays.loadMarks(), [{ id: "lift-0", at: now.toISOString() }]);
+  assert.deepEqual(mealDays.loadUnended(), [], "a workout day is never a food day");
+  data.set(WORKOUT_UNENDED_KEY, JSON.stringify([day, { id: 3 }, "x"]));
+  assert.deepEqual(workoutDays.loadUnended(), [day]);
+  data.set(WORKOUT_CLOSED_KEY, "{ broken");
+  assert.deepEqual(workoutDays.loadMarks(), []);
+  workoutDays.saveUnended([]);
+  assert.equal(data.has(WORKOUT_UNENDED_KEY), false, "an empty list leaves no key behind");
+});

@@ -353,3 +353,52 @@ test("a warm-up set added later is described by itself, and a draft with a damag
   assert.equal(isWorkoutSummary(one), true);
   assert.equal(isWorkoutSummary({ ...one, exercises: [{ ...one.exercises[0], warmupSets: "x" }] }), false);
 });
+
+// ── An earlier day left open ────────────────────────────────────────────────
+import { LEFT_OPEN_AFTER_MS, closeMark, isClosed, isLeftOpen, settleOpenDays } from "./fitness-session";
+
+const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h);
+const dayOf = (date: string, updatedAt: Date, id = `lift-${date}`, extra: Partial<ReturnType<typeof newDraft>> = {}) =>
+  ({ ...newDraft(id, updatedAt, "x", withSets(pull({ date }), [{ weight: 25, reps: 6 }])), ...extra });
+
+test("a day last changed on an earlier date is left open, unless it was only a few hours ago (a workout past midnight)", () => {
+  assert.equal(isLeftOpen(dayOf("2026-10-20", at(2026, 10, 20, 14)), at(2026, 12, 16, 17)), true, "the Oct 20 push day, on Dec 16");
+  assert.equal(isLeftOpen(dayOf("2026-12-16", at(2026, 12, 16, 9)), at(2026, 12, 16, 17)), false, "today's");
+  assert.equal(isLeftOpen(dayOf("2026-12-15", at(2026, 12, 15, 23)), at(2026, 12, 16, 0)), false, "an hour after midnight it is still the day being logged");
+  assert.equal(isLeftOpen(dayOf("2026-12-15", at(2026, 12, 15, 23)), new Date(at(2026, 12, 15, 23).getTime() + LEFT_OPEN_AFTER_MS)), true, "from three hours on it waits");
+  assert.equal(isLeftOpen(dayOf("2026-12-10", at(2026, 12, 16, 9)), at(2026, 12, 16, 17)), false, "a day moved to an earlier date today is still being logged");
+  assert.equal(isLeftOpen({ ...dayOf("2026-10-20", at(2026, 10, 20)), updatedAt: "garbage" }, at(2026, 12, 16)), true);
+});
+
+test("the bug: the Oct 20 day no longer stays the open day; today's starts fresh and Oct 20 waits to be completed or discarded", () => {
+  const oct20 = dayOf("2026-10-20", at(2026, 10, 20, 14));
+  const settled = settleOpenDays({ open: oct20, unended: [] }, [], at(2026, 12, 16, 17));
+  assert.equal(settled.open, null, "nothing is open, so the next message starts Dec 16");
+  assert.deepEqual(settled.unended.map((d) => d.date), ["2026-10-20"]);
+  assert.deepEqual(settleOpenDays(settled, [], at(2026, 12, 16, 18)), settled, "settling again changes nothing");
+});
+
+test("today's open day stays open beside an earlier one, and each day appears once, its newest copy", () => {
+  const today = dayOf("2026-12-16", at(2026, 12, 16, 9));
+  const old = dayOf("2026-10-20", at(2026, 10, 20, 14));
+  const newerCopy = { ...old, updatedAt: at(2026, 10, 20, 15).toISOString() };
+  const settled = settleOpenDays({ open: today, unended: [old, newerCopy] }, [], at(2026, 12, 16, 17));
+  assert.equal(settled.open, today);
+  assert.deepEqual(settled.unended.map((d) => d.updatedAt), [newerCopy.updatedAt]);
+  const twoOld = settleOpenDays({ open: dayOf("2026-12-01", at(2026, 12, 1)), unended: [old] }, [], at(2026, 12, 16));
+  assert.deepEqual(twoOld.unended.map((d) => d.date), ["2026-12-01", "2026-10-20"], "newest first");
+});
+
+test("a day that was ended or discarded never comes back, even when another device sends its old copy again", () => {
+  const old = dayOf("2026-10-20", at(2026, 10, 20, 14));
+  const marks = closeMark([], old);
+  assert.equal(isClosed(old, marks), true);
+  assert.deepEqual(settleOpenDays({ open: old, unended: [old] }, marks, at(2026, 12, 16)), { open: null, unended: [] });
+  const ended = settleOpenDays({ open: old, unended: [] }, [], at(2026, 12, 16), (d) => d.id === old.id);
+  assert.deepEqual(ended, { open: null, unended: [] }, "already in the log");
+  const openedAgain = { ...old, updatedAt: at(2026, 12, 16, 9).toISOString(), reopened: true as const };
+  assert.equal(isClosed(openedAgain, marks), false, "the same saved day opened again later, with newer changes, is not closed");
+  assert.equal(settleOpenDays({ open: openedAgain, unended: [] }, marks, at(2026, 12, 16, 10)).open, openedAgain);
+  assert.equal(closeMark(closeMark([], openedAgain), old)[0].at, openedAgain.updatedAt, "a mark only moves forward");
+  assert.equal(closeMark(Array.from({ length: 80 }, (_, i) => ({ id: `x${i}`, at: "2026" })), old).length, 60);
+});

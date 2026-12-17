@@ -181,13 +181,14 @@ test("the day has an End button, undo, discard, a date, removal of single items,
 
 test("the lifting page keeps the open day, saves it after every change, and ends it into that day's rows", () => {
   assert.ok(/<FitnessSessionPanel\s+kind="workout"/.test(lifting));
-  assert.ok(lifting.includes("loadWorkoutDraft()") && lifting.includes("saveWorkoutDraft(next)"));
-  assert.ok(lifting.includes("draftAfterRefresh(current, loadWorkoutDraft())"), "the open day follows other devices: newer, another day, or ended there");
+  assert.ok(lifting.includes("const days = useOpenDays(workoutDays, (d) => isLeftoverWorkoutDraft(d, entries), entries);"), "the open day is kept, saved after every change and followed across devices by useOpenDays; a copy of an already ended day is dropped");
+  assert.ok(lifting.includes("const updateDraft = (next: WorkoutDraft | null) => days.setOpen(next);"));
   assert.ok(lifting.includes("const saved = readStoredEntries();") && lifting.includes("if (saved) setEntries((current) => (JSON.stringify(current) === JSON.stringify(saved) ? current : saved))"), "days saved on another device come in after a sync, without redrawing when nothing changed, and never the sample rows");
-  assert.ok(lifting.includes("isLeftoverWorkoutDraft(draft, entries)"), "a copy of an already ended day is dropped");
   assert.ok(lifting.includes("finishWorkout(finished.summary)"));
   assert.ok(lifting.includes("addWorkoutEntries(removeWorkoutLogging(readStoredEntries() ?? entries, finished.id), workoutToLogEntries(workout, finished.id, new Date().toISOString()))"), "ending again replaces, never doubles, and builds on the latest stored log (or the page's own when storage was emptied, never the sample rows)");
-  assert.ok(lifting.includes("updateDraft(null)"), "ending closes the day so the next entry starts a new one");
+  assert.ok(lifting.includes("days.close(finished);"), "ending closes that day, today's or an earlier one, so the next entry starts a new one");
+  assert.ok(lifting.includes('<UnendedDays kind="workout" days={days.unended} onComplete={endWorkout} onDiscard={discardEarlier} />'), "an earlier day left open is offered to mark complete or discard");
+  assert.ok(lifting.includes("days.restore(earlier)"), "discarding it can be undone");
   assert.ok(lifting.includes("workoutFromEntries(rows, logId)"), "a saved day can be opened again");
   assert.ok(lifting.includes("if (loadWorkoutDraft())"), "an open day is never overwritten by opening another");
   assert.ok(lifting.includes("newDraft(logId, new Date(), null, workout, true)"));
@@ -205,13 +206,12 @@ test("the lifting page lists saved days with edit and remove, and its charts inc
 
 test("the calorie page keeps the open day, and ending it writes one entry into that day's totals and marks the day complete", () => {
   assert.ok(/<FitnessSessionPanel\s+kind="meal"/.test(calories));
-  assert.ok(calories.includes("loadMealDraft()") && calories.includes("saveMealDraft(next)"));
+  assert.ok(calories.includes("const days = useOpenDays(mealDays, (d) => isLeftoverMealDraft(d, log), log);"), "the open day is kept and followed across devices by useOpenDays; a copy of an already ended day is dropped");
   assert.ok(calories.includes("addMealToDay(removeMealEverywhere(readStoredCalorieLog() ?? log, finished.id), meal, finished.id"), "ending again replaces, even on another date, and builds on the latest stored log (never the sample days)");
-  assert.ok(calories.includes("draftAfterRefresh(current, loadMealDraft())"), "the open day follows other devices: newer, another day, or ended there");
   assert.ok(calories.includes("const saved = readStoredCalorieLog();") && calories.includes("if (saved) setLog((current) => (JSON.stringify(current) === JSON.stringify(saved) ? current : saved))"), "days saved on another device come in after a sync, without redrawing when nothing changed, and never the sample days");
-  assert.ok(calories.includes("isLeftoverMealDraft(draft, log)"), "a copy of an already ended day is dropped");
   assert.ok(calories.includes("dayComplete: true"));
-  assert.ok(calories.includes("updateDraft(null)"));
+  assert.ok(calories.includes("days.close(finished);"));
+  assert.ok(calories.includes('<UnendedDays kind="meal" days={days.unended} onComplete={endDay} onDiscard={discardEarlier} />'));
   assert.ok(calories.includes("mealFromLogged(day, meal)") && calories.includes("if (loadMealDraft())"));
   assert.ok(calories.includes("reopen(m.id)") && calories.includes("Edit the food logged for"));
   assert.ok(calories.includes("removeMealFromDay(readStoredCalorieLog() ?? log, m.date, m.id)"));

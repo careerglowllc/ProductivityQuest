@@ -11,11 +11,13 @@ import {
   addWorkoutEntries, finishWorkout, recentWorkoutLoggings, removeWorkoutLogging, sessionSummaries, workoutFromEntries, workoutToLogEntries,
   type MetricKind, type WorkoutLogEntry as LogEntry, type WorkoutType,
 } from "@shared/fitness-log";
-import { draftAfterRefresh, isLeftoverWorkoutDraft, newDraft, type WorkoutDraft } from "@shared/fitness-session";
+import { isLeftoverWorkoutDraft, newDraft, type WorkoutDraft } from "@shared/fitness-session";
 import { subscribeUserDataRefresh } from "@/lib/synced-storage";
 import { FitnessSessionPanel } from "@/components/fitness/session-panel";
 import { LiftBests } from "@/components/fitness/lift-bests";
-import { loadWorkoutDraft, saveWorkoutDraft } from "@/lib/fitness-draft";
+import { loadWorkoutDraft, workoutDays } from "@/lib/fitness-draft";
+import { useOpenDays } from "@/hooks/use-open-days";
+import { UnendedDays } from "@/components/fitness/unended-days";
 import { localToday, type FitnessDraft } from "@/lib/fitness-entry";
 import { CollapsibleSection } from "@/components/fitness/collapsible-section";
 import { RoutineEditor } from "@/components/fitness/routine-editor";
@@ -199,8 +201,11 @@ export default function FitnessLiftingPage() {
   const [timeWindow, setTimeWindow] = useState<TimeWindow>("all");
   const [showCalorieOverlay, setShowCalorieOverlay] = useState(false);
   const [calorieEntries] = useState<CalorieDayLog[]>(() => loadCalorieLog());
-  // The day being built up. It is saved after every change and only reaches the charts when it is ended.
-  const [draft, setDraft] = useState<WorkoutDraft | null>(() => loadWorkoutDraft());
+  // The day being built up (today's, or a saved day opened again). It is saved after every change and only reaches the
+  // charts when it is ended. A day left open from an earlier date is not it: that one waits below the heading until it is
+  // marked complete or discarded, and is dropped once it is in the log (a copy another device sent back).
+  const days = useOpenDays(workoutDays, (d) => isLeftoverWorkoutDraft(d, entries), entries);
+  const draft = days.draft;
 
   // Seed localStorage once so this log is part of the synced "workout-" store.
   useEffect(() => {
@@ -218,38 +223,41 @@ export default function FitnessLiftingPage() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage full or blocked */ }
   }
 
-  // Another device may have saved days, or added to, ended or replaced the open day. Both are read again after every
-  // sync, so a page left open for days shows them and never saves its older copy over them.
+  // Another device may have saved days. The log is read again after every sync, so a page left open for days shows them
+  // and never saves its older copy over them (the open days follow in useOpenDays).
   useEffect(() => subscribeUserDataRefresh(() => {
     const saved = readStoredEntries();
     if (saved) setEntries((current) => (JSON.stringify(current) === JSON.stringify(saved) ? current : saved));
-    setDraft((current) => draftAfterRefresh(current, loadWorkoutDraft()));
   }), []);
 
-  function updateDraft(next: WorkoutDraft | null) {
-    setDraft(next);
-    saveWorkoutDraft(next);
-  }
-
-  // A copy of a day that was already ended (a device that still had it open sent it back) is not an open day.
-  useEffect(() => {
-    if (draft && isLeftoverWorkoutDraft(draft, entries)) updateDraft(null);
-  }, [draft, entries]); // eslint-disable-line react-hooks/exhaustive-deps
+  const updateDraft = (next: WorkoutDraft | null) => days.setOpen(next);
 
   // Ending the day writes it as that day's rows. A day that was reopened replaces the rows it saved before. The rows are
-  // added to the log as stored now, which may hold days saved on another device since this page loaded.
+  // added to the log as stored now, which may hold days saved on another device since this page loaded. An earlier day
+  // marked complete is saved the same way, for its own date.
   function endWorkout(done: FitnessDraft) {
     const finished = done as WorkoutDraft;
     const workout = finishWorkout(finished.summary);
     if (workout.exercises.length === 0) return;
     const next = addWorkoutEntries(removeWorkoutLogging(readStoredEntries() ?? entries, finished.id), workoutToLogEntries(workout, finished.id, new Date().toISOString()));
     persistEntries(next);
-    updateDraft(null);
+    days.close(finished);
     toast({
       title: `${finished.reopened ? "Updated" : "Saved"} ${workout.exercises.length} ${workout.exercises.length === 1 ? "exercise" : "exercises"} for ${formatDateFull(workout.date)}`,
       description: "It now shows in your charts.",
       duration: 8000,
       action: <ToastAction altText="Edit again" onClick={() => { dismiss(); reopen(finished.id, next); }}>Edit again</ToastAction>,
+    });
+  }
+
+  // Throws away an earlier day that was never ended, with a moment to take it back.
+  function discardEarlier(done: FitnessDraft) {
+    const earlier = done as WorkoutDraft;
+    days.close(earlier);
+    toast({
+      title: `Discarded the ${formatDateFull(earlier.date)} workout`,
+      duration: 8000,
+      action: <ToastAction altText="Undo" onClick={() => { dismiss(); days.restore(earlier); }}>Undo</ToastAction>,
     });
   }
 
@@ -387,6 +395,8 @@ export default function FitnessLiftingPage() {
   // The bests widget sits right under the entry box and is the open day's live summary and controls: a bar for every set of every
   // exercise against the best from other days (all the logged rows, not only the routine's lifts).
   const panel = (
+    <>
+    <UnendedDays kind="workout" days={days.unended} onComplete={endWorkout} onDiscard={discardEarlier} />
     <FitnessSessionPanel
       kind="workout"
       accent="#34D399"
@@ -397,6 +407,7 @@ export default function FitnessLiftingPage() {
       onEnd={endWorkout}
       below={(parts, updating) => <LiftBests entries={entries} today={today} parts={parts} updating={updating} />}
     />
+    </>
   );
   const statsWidget = <LiftStats week={week} today={today} accent="#34D399" allTime={allTime} todayLog={todayLog} />;
 

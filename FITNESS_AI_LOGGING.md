@@ -217,9 +217,26 @@ copy. Only one day can be open at a time; opening another asks you to end or dis
 
 ### A day left open
 
-If the open day is from an earlier date, the box says so ("This day is from Oct 12 and was never ended") and the button
-names that date ("End Oct 12 workout"). Nothing ends a day by itself. A day that *was* ended does not come back as an open
-day on a later date (see [Several devices](#several-devices)).
+Today's log is always the day being logged. A day last changed on an earlier date (and at least three hours ago, so a
+workout that runs past midnight stays open) is moved out of the way as soon as the page sees it: on opening the page,
+after every sync, and when the log changes. The next message starts today's day, and a notice above the box says
+"You didn't end your Oct 20 workout" (or food log), lists what is in it, and offers:
+
+- **Mark Oct 20 complete**: saves it to the charts for its own date, exactly as End would have. Not offered when the day
+  has nothing in it.
+- **Discard Oct 20**: throws it away, with Undo in the toast.
+
+A saved day opened for editing and left that way is offered the same way (**Save Oct 20 changes** / **Discard changes**).
+Several earlier days each get their own line, newest first.
+
+Before Dec 2026 an earlier day stayed *the* open day. Every message on a later date was added to it (the AI keeps the
+open day's date), so a workout left open on Oct 20 swallowed every later session and "Today vs your bests" kept saying
+Oct 20. If a device still held a copy, ending it did not stick either: nothing recorded that the day was closed, so the
+copy came back. Both are fixed: the earlier day leaves the open-day key, and a closed day is marked (see
+[Several devices](#several-devices)).
+
+If you move today's day to an earlier date with the Day field, it stays open (it was changed today), and the box says
+"This day is from Oct 12 and was never ended" with a button naming that date.
 
 Words like "today", "yesterday", "Monday" or "last Friday" are worked out from the date on your device (the server accepts it when it is within two days of its own date).
 
@@ -238,12 +255,14 @@ Words like "today", "yesterday", "Monday" or "last Friday" are worked out from t
 | --- | --- | --- |
 | The open workout day | `workout-session-v1` | `SessionDraft<ParsedWorkout>`: `id`, `date`, `messages`, `summary`, `undo` steps, `reopened`. Removed when the day ends or is discarded. |
 | The open food day | `calories-session-v1` | `SessionDraft<ParsedMeal>`, the same shape. |
+| Earlier days left open | `workout-session-unended-v1`, `calories-session-unended-v1` | `SessionDraft[]`, newest first (at most 10). Each waits to be marked complete or discarded. |
+| Closed days | `workout-session-closed-v1`, `calories-session-closed-v1` | `{ id, at }[]` (the last 60): a day that was ended or discarded, by its id and last change. A copy with that id, changed no later than `at`, is dropped. |
 | Your routine | `workout-routine-v1` | `{ Push, Pull, Legs: { exercises: string, notes: string } }`, the text as typed. |
 | Stats widget open or collapsed | `workout-stats-open-v1`, `calories-stats-open-v1` | `"1"` or `"0"`; open when missing. |
 | Lifting log | `workout-ppl-log-v1` | `WorkoutLogEntry[]`. Entries logged with AI carry `logId` (the draft's id, so ending again replaces them), `sets` (exact sets, which is also what lets a saved day be reopened) and, from Oct 2026, `loggedAt` (when the day was ended). |
 | Calorie log | `calories-daily-log-v1` | `CalorieDayLog[]`. Totals include every ended day; `meals` lists them (`id` is the draft's id, plus `loggedAt`, text, items, totals) so one can be taken out or reopened. Older days without the extra nutrients (`satFat`, `fiber`, `sugar`, `potassium`, `iron`, `vitaminD`) are fine; those are optional. |
 
-All four keys use the `workout-` and `calories-` prefixes, so they already sync to the server and across devices. The open
+All of these keys use the `workout-` and `calories-` prefixes, so they already sync to the server and across devices. The open
 day is small (the day, the last 60 messages and five undo steps), well under the per-key sync size limit. Ended days live
 only in the logs, not in a second store.
 
@@ -266,6 +285,10 @@ only in the logs, not in a second store.
   the copy's last change, it is a leftover from a device that still had it open. The page closes it (and the close syncs),
   so ending it again cannot save an older version over the saved one. Food added after the save keeps the day open. Workout
   rows saved before `loggedAt` existed never match.
+- **A closed day stays closed, even when discarded.** Ending or discarding a day (today's or an earlier one) also records
+  a closed mark. A copy that comes back from another device or from an unsent sync queue is dropped on sight, which the
+  log check above cannot do for a discarded day, since a discarded day is not in the log. Opening the same saved day again
+  later is not affected: its changes are newer than the mark.
 
 The sync rules themselves (what is kept, removed or sent up) are in `client/src/lib/synced-storage.ts`.
 
@@ -324,12 +347,14 @@ Every message is one OpenAI call. When the account has no credits the box shows 
 | `shared/fitness-goals.ts` | The daily goals, and how far a day's totals are from them (percent, bar length, to go or over, wording) |
 | `shared/fitness-bests.ts` | Today's lifts against your bests: reading sets from older rows, the number each bar is drawn to, the best on other days, one card per exercise |
 | `shared/fitness-stats.ts` | The week's numbers for the Stats widget: seven days, streak, averages, volume against last week |
-| `shared/fitness-session.ts` | The open day: start, add an entry, undo, change date, what a message changed, stored-draft checks, following the stored day after a sync, leftover copies of ended days, End button wording |
+| `shared/fitness-session.ts` | The open day: start, add an entry, undo, change date, what a message changed, stored-draft checks, following the stored day after a sync, leftover copies of ended days, earlier days left open and closed marks (`settleOpenDays`), End button wording |
 | `server/fitness-ai.ts` | The endpoint, prompts (including the day-update rules), rate limit |
 | `client/src/lib/fitness-entry.ts` | Request, applying an answer to the day, titles, error messages |
 | `client/src/lib/fitness-queue.ts`, `client/src/components/fitness/pending-messages.tsx` | The waiting messages: the queue rules, running one message into the day, and the list under the box |
 | `client/src/lib/fitness-photo.ts` | Photos: checking what was picked, shrinking it on the device, and the words for the buttons |
-| `client/src/lib/fitness-draft.ts` | Saving and loading the open day |
+| `client/src/lib/fitness-draft.ts` | Saving and loading the open day, earlier days left open and closed marks (`workoutDays`, `mealDays`) |
+| `client/src/hooks/use-open-days.ts` | Keeps the open day and earlier days in step with storage and other devices, and moves an earlier day out of the way |
+| `client/src/components/fitness/unended-days.tsx` | The notice for an earlier day that was never ended: Mark complete or Discard |
 | `client/src/components/fitness/session-panel.tsx` | The chat-style text box, and the open day's controls (food or workout) handed to the widget under it |
 | `client/src/components/fitness/routine-editor.tsx`, `client/src/lib/workout-routine.ts`, `client/src/hooks/use-routine.ts` | The Your routine section and saving it |
 | `client/src/components/fitness/today-strip.tsx`, `stats-card.tsx` | The Calories page's Today row, and the Stats widget (with the Lifting page's Today block) |
@@ -344,6 +369,6 @@ Every message is one OpenAI call. When the account has no credits the box shows 
 
 ## Tests
 
-- `npm run test:unit` runs `shared/fitness-log.test.ts`, `shared/fitness-session.test.ts`, `client/src/lib/fitness-entry.test.ts`, `client/src/lib/fitness-draft.test.ts`, `client/src/lib/synced-storage.test.ts`, `client/src/lib/nutrition-chart.test.ts`, `client/src/components/fitness/session-panel.test.tsx`, `shared/fitness-today.test.ts`, `shared/fitness-stats.test.ts`, `shared/fitness-routine.test.ts`, `shared/fitness-goals.test.ts`, `shared/fitness-bests.test.ts`, `client/src/lib/workout-routine.test.ts`, `client/src/components/fitness/routine-editor.test.tsx`, `client/src/components/fitness/collapsible-section.test.tsx`, `client/src/components/fitness/daily-goals.test.tsx`, `client/src/components/fitness/lift-bests.test.tsx`, `client/src/components/fitness/nutrient-chips.test.tsx`, `client/src/lib/stats-open.test.ts`, `client/src/lib/fitness-stats-text.test.ts`, `client/src/components/fitness/today-strip.test.tsx`, `client/src/components/fitness/stats-card.test.tsx` and `client/src/components/fitness/fitness-ui.test.ts`.
+- `npm run test:unit` runs `shared/fitness-log.test.ts`, `shared/fitness-session.test.ts`, `client/src/lib/fitness-entry.test.ts`, `client/src/lib/fitness-draft.test.ts`, `client/src/lib/synced-storage.test.ts`, `client/src/lib/nutrition-chart.test.ts`, `client/src/components/fitness/session-panel.test.tsx`, `shared/fitness-today.test.ts`, `shared/fitness-stats.test.ts`, `shared/fitness-routine.test.ts`, `shared/fitness-goals.test.ts`, `shared/fitness-bests.test.ts`, `client/src/lib/workout-routine.test.ts`, `client/src/components/fitness/routine-editor.test.tsx`, `client/src/components/fitness/collapsible-section.test.tsx`, `client/src/components/fitness/daily-goals.test.tsx`, `client/src/components/fitness/lift-bests.test.tsx`, `client/src/components/fitness/nutrient-chips.test.tsx`, `client/src/lib/stats-open.test.ts`, `client/src/lib/fitness-stats-text.test.ts`, `client/src/components/fitness/today-strip.test.tsx`, `client/src/components/fitness/stats-card.test.tsx`, `client/src/components/fitness/unended-days.test.tsx` and `client/src/components/fitness/fitness-ui.test.ts`.
 - `npm run test:focus` runs `server/fitness-ai.test.ts` (the endpoint with a fake AI).
 - Manual steps: see [FITNESS_AI_LOGGING_TEST_CASES.md](FITNESS_AI_LOGGING_TEST_CASES.md).
