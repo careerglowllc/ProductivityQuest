@@ -52,3 +52,14 @@ test("the December 2026 Austin move is one entry with its story in paragraphs, o
   const source = readFileSync(new URL("./accomplishments.tsx", import.meta.url), "utf8");
   assert.equal((source.match(/whitespace-pre-line/g) ?? []).length, 2, "cards and the detail window keep paragraph breaks");
 });
+
+test("the December 2026 car shipping and checked-firearms entries are on the timeline", () => {
+  const find = (title: string) => csv().split("\n").filter(line => line.includes(title));
+  const car = find("Coordinated Cross-Country Car Shipping");
+  const guns = find("Flew With Firearms in Checked Luggage");
+  assert.equal(car.length, 1);
+  assert.equal(guns.length, 1);
+  for (const row of [...car, ...guns]) assert.ok(row.startsWith('"2026"') && row.includes('"practical"') && row.includes("December 2026"));
+  assert.ok(car[0].includes("across the country") && car[0].includes("first time"));
+  assert.ok(guns[0].includes("legally") && guns[0].includes("suitcase") && guns[0].includes("first time"));
+});
