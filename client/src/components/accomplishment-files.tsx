@@ -15,9 +15,7 @@ import {
   deleteFile,
   fileDataUrl,
   filesKey,
-  getTerms,
   listFiles,
-  termsKey,
   uploadFile,
 } from "@/lib/user-files";
 import { MAX_FILES_PER_ITEM, UPLOAD_TERMS, UPLOAD_TERMS_VERSION } from "@shared/user-files";
@@ -26,7 +24,7 @@ import { MAX_FILES_PER_ITEM, UPLOAD_TERMS, UPLOAD_TERMS_VERSION } from "@shared/
 export const useAccomplishmentFiles = () =>
   useQuery({ queryKey: filesKey("accomplishment"), queryFn: () => listFiles("accomplishment"), staleTime: 60_000, retry: false });
 
-// The notice read before the first upload, and again whenever its wording changes.
+// The notice agreed to before every upload.
 export function UploadTermsDialog({ open, onOpenChange, onAgree }: { open: boolean; onOpenChange: (open: boolean) => void; onAgree?: () => void }) {
   const [agreed, setAgreed] = useState(false);
   useEffect(() => { if (open) setAgreed(false); }, [open]);
@@ -70,7 +68,6 @@ export function AccomplishmentFiles({ itemKey, title }: { itemKey: string; title
   const { toast } = useToast();
   const input = useRef<HTMLInputElement>(null);
   const { data: all = [], isLoading } = useAccomplishmentFiles();
-  const terms = useQuery({ queryKey: termsKey, queryFn: getTerms, staleTime: Infinity, retry: false });
   const [termsOpen, setTermsOpen] = useState<"agree" | "read" | null>(null);
   // The acceptance being sent, so files picked straight after agreeing wait for it.
   const accepting = useRef<Promise<void> | null>(null);
@@ -132,15 +129,10 @@ export function AccomplishmentFiles({ itemKey, title }: { itemKey: string; title
 
   const choose = () => input.current?.click();
 
-  const startAttach = () => {
-    if (terms.data?.accepted) choose();
-    else setTermsOpen("agree");
-  };
+  const startAttach = () => setTermsOpen("agree");
 
   const agree = () => {
-    accepting.current = acceptTerms(UPLOAD_TERMS_VERSION).then(() => {
-      queryClient.setQueryData(termsKey, { version: UPLOAD_TERMS_VERSION, accepted: true, acceptedAt: new Date().toISOString() });
-    });
+    accepting.current = acceptTerms(UPLOAD_TERMS_VERSION);
     accepting.current.catch(() => undefined);
     setTermsOpen(null);
     // Opened inside the click, so the browser lets the file picker show.
@@ -167,8 +159,6 @@ export function AccomplishmentFiles({ itemKey, title }: { itemKey: string; title
         setProgress({ done: index + 1, total: queue.length });
       }
     } catch (error) {
-      const status = (error as { status?: number }).status;
-      if (status === 428) queryClient.setQueryData(termsKey, { version: UPLOAD_TERMS_VERSION, accepted: false, acceptedAt: null });
       toast({ title: "Upload failed", description: (error as Error).message || "Please try again.", variant: "destructive" });
     } finally {
       accepting.current = null;
@@ -186,7 +176,7 @@ export function AccomplishmentFiles({ itemKey, title }: { itemKey: string; title
         <button
           type="button"
           onClick={startAttach}
-          disabled={!!progress || terms.isLoading}
+          disabled={!!progress}
           aria-label={`Attach files to ${title}`}
           title="Attach PNG, JPG or PDF"
           className="inline-flex items-center gap-1.5 rounded-full border border-yellow-500/40 bg-yellow-500/10 px-3 py-1 text-xs text-yellow-200 transition-colors hover:bg-yellow-500/20 disabled:opacity-60"

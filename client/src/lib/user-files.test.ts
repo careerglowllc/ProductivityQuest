@@ -68,9 +68,11 @@ test("every request to the file store carries the session cookie and the app hea
   assert.doesNotMatch(lib, /createObjectURL|<a /, "files are shown from memory, never linked to");
 });
 
-test("accomplishment cards ask for the notice before the first upload and keep clicks inside", () => {
+test("accomplishment cards ask for the notice before every upload and keep clicks inside", () => {
   const component = source("../components/accomplishment-files.tsx");
-  assert.match(component, /if \(terms\.data\?\.accepted\) choose\(\);\s*else setTermsOpen\("agree"\);/);
+  assert.match(component, /const startAttach = \(\) => setTermsOpen\("agree"\);/);
+  assert.doesNotMatch(component, /accepted\) choose\(\)/, "agreeing once does not skip the notice next time");
+  assert.match(component, /accepting\.current = acceptTerms\(UPLOAD_TERMS_VERSION\);/);
   assert.match(component, /disabled=\{!agreed\}/);
   assert.match(component, /I understand and agree\./);
   assert.match(component, /UPLOAD_TERMS\.points\.map/);

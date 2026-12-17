@@ -37,7 +37,6 @@ async function send(method: string, url: string, init: RequestInit = {}): Promis
 }
 
 export const filesKey = (scope: FileScope) => ["/api/files", scope] as const;
-export const termsKey = ["/api/files/terms"] as const;
 
 export async function listFiles(scope: FileScope): Promise<UserFile[]> {
   return (await send("GET", `/api/files?scope=${scope}`)).json();
@@ -52,10 +51,6 @@ export async function uploadFile(scope: FileScope, itemKey: string, file: File):
 export async function deleteFile(id: string): Promise<void> {
   await send("DELETE", `/api/files/${encodeURIComponent(id)}`);
   shown.delete(id);
-}
-
-export async function getTerms(): Promise<{ version: string; accepted: boolean; acceptedAt: string | null }> {
-  return (await send("GET", "/api/files/terms")).json();
 }
 
 export async function acceptTerms(version: string): Promise<void> {
