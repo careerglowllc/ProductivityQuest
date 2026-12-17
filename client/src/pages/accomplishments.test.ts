@@ -34,3 +34,10 @@ test("the 2026 Ford Explorer dream car is in the accomplishments export", () => 
   assert.ok(row.includes("little cop"));
   assert.ok(row.includes('"life"'));
 });
+
+test("the December 2026 curtain rod timeline entry lists each step", () => {
+  const row = csv().split("\n").find(line => line.includes("Hung My First Curtain Rod"));
+  assert.ok(row, "entry is present");
+  assert.ok(row.startsWith('"2026"') && row.includes('"practical"'));
+  for (const step of ["drywall", "stud finder", "live wires", "better stud finder", "plaster", "pliers", "drywall inserts", "hammer", "ladder", "December 2026"]) assert.ok(row.includes(step), step);
+});
