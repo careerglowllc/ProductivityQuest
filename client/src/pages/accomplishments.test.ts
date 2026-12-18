@@ -63,3 +63,10 @@ test("the December 2026 car shipping and checked-firearms entries are on the tim
   assert.ok(car[0].includes("across the country") && car[0].includes("first time"));
   assert.ok(guns[0].includes("legally") && guns[0].includes("suitcase") && guns[0].includes("first time"));
 });
+
+test("the December 2026 key hanger and coat rack entry is on the timeline", () => {
+  const rows = csv().split("\n").filter(line => line.includes("Mounted a Key Hanger and Coat Rack"));
+  assert.equal(rows.length, 1);
+  assert.ok(rows[0].startsWith('"2026"') && rows[0].includes('"practical"') && rows[0].includes("December 2026"));
+  for (const word of ["stud finder", "drywall", "screws"]) assert.ok(rows[0].includes(word), word);
+});
