@@ -18,6 +18,17 @@ function clockIn(at: Date, timeZone: string) {
   return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"), at.getUTCMilliseconds());
 }
 
+/**
+ * The due date a quest has when it goes on the calendar. One with no due date whose start date has come (it is today or earlier)
+ * is put on today; one that has not started yet, or has no start date, stays off the calendar (null).
+ */
+export function dueDateForCalendar(task: { dueDate?: When | null; startDate?: When | null }, now: Date, timeZone?: string | null): Date | null {
+  if (task.dueDate) return new Date(task.dueDate);
+  const start = dayOfDueDate(task.startDate);
+  const today = localDay(now, zoneOrUtc(timeZone));
+  return start && start <= today ? dueDateForDay(today) : null;
+}
+
 /** The slot a quest gets on its due day when it has none: 17:00 UTC, morning across the US. */
 export function defaultSlot(due: When): Date {
   const d = new Date(due);

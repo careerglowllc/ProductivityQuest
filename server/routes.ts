@@ -27,7 +27,7 @@ import { fileStore, FILES_TERMS_KEY } from "./user-files-store";
 import { checkInlineAttachments } from "./file-safety";
 import { planChildren, type ChildrenChoice } from "@shared/questline-delete";
 import { localDay } from "@shared/due-date-rollover";
-import { isRawDueDateCopy, defaultSlot, slotForCalendar, slotForNewDueDate } from "@shared/calendar-slot";
+import { isRawDueDateCopy, defaultSlot, dueDateForCalendar, slotForCalendar, slotForNewDueDate } from "@shared/calendar-slot";
 import { isIsoDay } from "@shared/finance-schedule";
 import { navOrderInput } from "@shared/nav-order";
 import { overviewLayoutInput } from "@shared/command-center";
@@ -1266,6 +1266,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const tasks = await storage.getTasks(userId);
+      const account = await storage.getUser(userId);
+      // A quest with no due date that has already started goes on today.
+      const calendarDue = (task: Task) => dueDateForCalendar(task, new Date(), account?.timezone);
       let addedCount = 0;
       let skippedCount = 0;
       let duplicateCount = 0;
@@ -1276,7 +1279,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const task = tasks.find(t => t.id === taskId);
         
         // Skip if task doesn't exist, is completed, or has no due date
-        if (!task || task.completed || !task.dueDate) {
+        if (!task || task.completed || !calendarDue(task)) {
           skippedCount++;
           continue;
         }
@@ -1323,24 +1326,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       // Second pass: add tasks to calendar
-      const account = await storage.getUser(userId);
       const movedEvents: Task[] = [];
       for (const taskId of taskIds) {
         const task = tasks.find(t => t.id === taskId);
         
         // Skip if task doesn't exist, is completed, or has no due date
-        if (!task || task.completed || !task.dueDate) {
+        if (!task || task.completed || !calendarDue(task)) {
           continue;
         }
 
         // The slot it has (e.g. dragged on the calendar), or one on its due day when it has none, is a raw
         // due-date copy, or was left on a day that has passed before the day it is now due.
-        const scheduledTime = slotForCalendar({ scheduledTime: task.scheduledTime, dueDate: task.dueDate }, new Date(), account?.timezone);
+        const dueDate = calendarDue(task)!;
+        const scheduledTime = slotForCalendar({ scheduledTime: task.scheduledTime, dueDate }, new Date(), account?.timezone);
 
         // Set calendarColor based on importance if not already set
         const calendarColor = task.calendarColor || getColorForImportance(task.importance);
 
-        const updated = await storage.updateTask(taskId, { scheduledTime, calendarColor }, userId);
+        const updated = await storage.updateTask(taskId, { scheduledTime, calendarColor, ...(task.dueDate ? {} : { dueDate }) }, userId);
         if (updated?.googleEventId && task.scheduledTime && new Date(task.scheduledTime).getTime() !== scheduledTime.getTime()) movedEvents.push(updated);
         addedCount++;
       }
@@ -3129,11 +3132,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('📅 [CALENDAR SYNC API] Selected tasks:', selectedTasks);
       console.log('📅 [CALENDAR SYNC API] Total tasks in DB:', tasks.length);
       
-      const tasksToSync = tasks.filter(task => 
-        selectedTasks.includes(task.id) && 
-        task.dueDate && 
-        !task.completed
-      );
+      // A quest with no due date that has already started goes on today, and gets that due date.
+      const tasksToSync = tasks.filter(task => {
+        if (!selectedTasks.includes(task.id) || task.completed) return false;
+        const dueDate = dueDateForCalendar(task, new Date(), user.timezone);
+        if (!dueDate) return false;
+        if (!task.dueDate) task.dueDate = dueDate;
+        return true;
+      });
 
       console.log('📅 [CALENDAR SYNC API] Tasks to sync after filtering:', tasksToSync.length);
       tasksToSync.forEach(t => {
@@ -3168,7 +3174,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`📅 [CALENDAR SYNC] Task ${task.id} slot ${task.scheduledTime ? new Date(task.scheduledTime).toISOString() : 'none'} → ${scheduledTime.toISOString()}`);
         const calendarColor = task.calendarColor || getColorForImportance(task.importance);
         
-        await storage.updateTask(task.id, { scheduledTime, calendarColor }, userId);
+        await storage.updateTask(task.id, { scheduledTime, calendarColor, dueDate: task.dueDate! }, userId);
         // Update the task object in memory too for the Google sync
         task.scheduledTime = scheduledTime;
         task.calendarColor = calendarColor;

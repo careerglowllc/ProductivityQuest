@@ -871,7 +871,7 @@ export default function Home() {
       
       toast({
         title: "Added to Calendar",
-        description: `${result.added} task${result.added !== 1 ? 's' : ''} added to calendar${result.skipped > 0 ? ` (${result.skipped} skipped - no due date or already completed)` : ''}`,
+        description: `${result.added} task${result.added !== 1 ? 's' : ''} added to calendar${result.skipped > 0 ? ` (${result.skipped} skipped - not started yet, no due date, or already completed)` : ''}`,
       });
     } catch (error: any) {
       toast({

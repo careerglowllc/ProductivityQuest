@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 test("Add to calendar and Sync place quests with the shared slot rules, in the account's time zone", () => {
   const routes = read("./routes.ts");
   const add = routes.slice(routes.indexOf('app.post("/api/tasks/add-to-calendar"'), routes.indexOf('"Failed to add tasks to calendar"'));
-  assert.ok(add.includes("slotForCalendar({ scheduledTime: task.scheduledTime, dueDate: task.dueDate }, new Date(), account?.timezone)"));
+  assert.ok(add.includes("slotForCalendar({ scheduledTime: task.scheduledTime, dueDate }, new Date(), account?.timezone)"));
   assert.ok(add.includes("if (movedEvents.length) await moveCalendarEvents(userId, movedEvents);"), "a moved slot moves its Google event too");
   const sync = routes.slice(routes.indexOf('app.post("/api/calendar/sync"'), routes.indexOf("googleCalendar.syncTasks(tasksToSync, user, storage)"));
   assert.ok(sync.includes("slotForCalendar({ scheduledTime: task.scheduledTime, dueDate: task.dueDate! }, new Date(), user.timezone)"));

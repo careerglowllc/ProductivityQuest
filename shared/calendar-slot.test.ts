@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaultSlot, dueDateForInstant, isRawDueDateCopy, sameTimeOnDay, slotAfterRoll, slotDay, slotForCalendar, slotForNewDueDate } from "./calendar-slot";
+import { defaultSlot, dueDateForCalendar, dueDateForInstant, isRawDueDateCopy, sameTimeOnDay, slotAfterRoll, slotDay, slotForCalendar, slotForNewDueDate } from "./calendar-slot";
 
 const at = (iso: string) => new Date(iso);
 const CHICAGO = "America/Chicago", LA = "America/Los_Angeles";
@@ -74,4 +74,13 @@ test("an unknown or missing time zone counts as UTC instead of failing", () => {
   assert.equal(slotDay(at("2026-12-17T01:00:00.000Z"), "Not/AZone"), "2026-12-17");
   assert.equal(slotDay(at("2026-12-17T01:00:00.000Z"), null), "2026-12-17");
   assert.equal(sameTimeOnDay(at("2026-12-15T16:30:00.000Z"), "2026-12-16", "Not/AZone").toISOString(), "2026-12-16T16:30:00.000Z");
+});
+
+test("a quest with no due date and a start date that has come goes on today", () => {
+  const now = at("2026-12-20T17:35:00.000Z"); // 11:35 AM Dec 20 in Chicago
+  assert.equal(dueDateForCalendar({ dueDate: null, startDate: at("2026-11-29T00:00:00.000Z") }, now, CHICAGO)!.toISOString(), "2026-12-20T00:00:00.000Z");
+  assert.equal(dueDateForCalendar({ dueDate: null, startDate: at("2026-12-20T00:00:00.000Z") }, now, CHICAGO)!.toISOString(), "2026-12-20T00:00:00.000Z", "starting today counts");
+  assert.equal(dueDateForCalendar({ dueDate: at("2026-12-25T00:00:00.000Z"), startDate: at("2026-11-29T00:00:00.000Z") }, now, CHICAGO)!.toISOString(), "2026-12-25T00:00:00.000Z", "a due date is kept");
+  assert.equal(dueDateForCalendar({ dueDate: null, startDate: at("2026-12-21T00:00:00.000Z") }, now, CHICAGO), null, "not started yet");
+  assert.equal(dueDateForCalendar({ dueDate: null, startDate: null }, now, CHICAGO), null, "no start date");
 });
