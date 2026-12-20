@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Coins, Trophy, CheckCircle, TrendingUp, User, Settings, LogOut, Calendar, Sparkles, ShoppingCart, Trash2, Clock, ArrowRight, Maximize2, Wrench, Palette, Brain, Briefcase, Sword, Book, Activity, Network, Users as UsersIcon, Crown, Target, ChevronDown, ChevronUp, Plus, DollarSign, GripVertical } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { DashboardOverviewWidget } from "@/components/command-center/dashboard-overview-widget";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { moveWidget, resolveWidgetOrder } from "@/lib/dash-widget-order";
 import { parseDashSizes, readDashSizes, sameDashSizes } from "@/lib/dash-sizes";
@@ -1526,6 +1527,8 @@ export default function Dashboard() {
             </Link>
           ))}
         </nav>
+
+        <DashboardOverviewWidget />
 
         {/* Dashboard modules — two columns on desktop, one full-width column on mobile */}
         {isMobile ? (

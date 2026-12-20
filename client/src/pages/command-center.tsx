@@ -26,7 +26,8 @@ export default function CommandCenter() {
   const overviewLayout = useOverviewLayout();
   const reduced = useReducedMotion();
   const [pickedCategory, setCategory] = useState<CommandEntryInput["category"] | null>(null);
-  const [date, setDate] = useState<string | null>(null);
+  // The dashboard links here with ?date= to open that date's overview.
+  const [date, setDate] = useState<string | null>(() => new URLSearchParams(window.location.search).get("date"));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ entry?: CommandEntry; date?: string } | null>(null);
   const [notice, setNotice] = useState("");
