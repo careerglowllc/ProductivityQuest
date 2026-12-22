@@ -257,3 +257,15 @@ test("Nancy's Kitchen is seeded in Austin as Vietnamese, with the ratings given 
   assert.match(block, /thoughts: "Really good taste for really good value\."/);
   assert.ok(Number(food.match(/food-cities-seed-v(\d+)/)?.[1]) >= 28, "seed version bumped");
 });
+
+test("Cherrywood Coffeehouse is seeded in Austin with the ratings given and a bumped seed version", () => {
+  const food = readFileSync(new URL("../pages/food-in-cities.tsx", import.meta.url), "utf8");
+  const start = food.indexOf('id: "food-cherrywood-coffeehouse-austin"');
+  assert.notEqual(start, -1, "Cherrywood Coffeehouse is seeded");
+  const block = food.slice(start, food.indexOf("\n  },", start));
+  assert.match(block, /address: "1400 E 38th 1\/2 St, Austin, TX 78722"/);
+  assert.match(block, /tags: \[[^\]]*"Coffee \/ Cafe"/);
+  assert.match(block, /stars: \{ food: 3\.6, ambience: 4, price: 3\.9 \}/);
+  assert.equal(Number(block.match(/overallRating: ([\d.]+)/)?.[1]), 3.8);
+  assert.ok(Number(food.match(/food-cities-seed-v(\d+)/)?.[1]) >= 29, "seed version bumped");
+});

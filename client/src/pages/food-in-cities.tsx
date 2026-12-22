@@ -875,9 +875,22 @@ const SEED_ENTRIES: FoodEntry[] = [
     createdAt: "2026-12-16T00:00:00.000Z",
     updatedAt: "2026-12-16T00:00:00.000Z",
   },
+  {
+    id: "food-cherrywood-coffeehouse-austin",
+    name: "Cherrywood Coffeehouse",
+    city: "Austin, TX",
+    address: "1400 E 38th 1/2 St, Austin, TX 78722",
+    overallRating: 3.8,
+    stars: { food: 3.6, ambience: 4, price: 3.9 },
+    thoughts: "Good atmosphere: a typical East Austin rustic, grungy vibe with lots going on, including food, drinks, a bar, trivia nights and other activities. The coffee was solid, not amazing and not bad. The taco had a lot of filling for a fair price, and the bagel was fine. The atmosphere is fine for working.",
+    tags: ["Coffee / Cafe", "Bar / Drinks", "Breakfast", "Tacos", "Casual"],
+    visitedAt: "",
+    createdAt: "2026-12-22T00:00:00.000Z",
+    updatedAt: "2026-12-22T00:00:00.000Z",
+  },
 ];
 
-const SEED_KEY = "food-cities-seed-v28";
+const SEED_KEY = "food-cities-seed-v29";
 const PATCH_KEY = "food-cities-patch-v3";
 const PATCH_IDS = ["food-oakhouse-auburn", "food-north-fork-chai-newcastle", "food-philz-coffee-cupertino", "food-la-la-land-austin", "food-merit-coffee-austin"];
 
