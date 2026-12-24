@@ -269,3 +269,15 @@ test("Cherrywood Coffeehouse is seeded in Austin with the ratings given and a bu
   assert.equal(Number(block.match(/overallRating: ([\d.]+)/)?.[1]), 3.8);
   assert.ok(Number(food.match(/food-cities-seed-v(\d+)/)?.[1]) >= 29, "seed version bumped");
 });
+
+test("North Italia is seeded in Austin as Italian, with the ratings given and a bumped seed version", () => {
+  const food = readFileSync(new URL("../pages/food-in-cities.tsx", import.meta.url), "utf8");
+  const start = food.indexOf('id: "food-north-italia-austin"');
+  assert.notEqual(start, -1, "North Italia is seeded");
+  const block = food.slice(start, food.indexOf("\n  },", start));
+  assert.match(block, /address: "500 W 2nd St #120, Austin, TX"/);
+  assert.match(block, /tags: \["Italian"\]/);
+  assert.match(block, /stars: \{ food: 2\.7, ambience: 3\.3, price: 2\.5 \}/);
+  assert.equal(Number(block.match(/overallRating: ([\d.]+)/)?.[1]), 2.8);
+  assert.ok(Number(food.match(/food-cities-seed-v(\d+)/)?.[1]) >= 30, "seed version bumped");
+});

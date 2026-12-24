@@ -888,9 +888,22 @@ const SEED_ENTRIES: FoodEntry[] = [
     createdAt: "2026-12-22T00:00:00.000Z",
     updatedAt: "2026-12-22T00:00:00.000Z",
   },
+  {
+    id: "food-north-italia-austin",
+    name: "North Italia",
+    city: "Austin, TX",
+    address: "500 W 2nd St #120, Austin, TX",
+    overallRating: 2.8,
+    stars: { food: 2.7, ambience: 3.3, price: 2.5 },
+    thoughts: "Just OK Italian food: not great, not bad.",
+    tags: ["Italian"],
+    visitedAt: "",
+    createdAt: "2026-12-24T00:00:00.000Z",
+    updatedAt: "2026-12-24T00:00:00.000Z",
+  },
 ];
 
-const SEED_KEY = "food-cities-seed-v29";
+const SEED_KEY = "food-cities-seed-v30";
 const PATCH_KEY = "food-cities-patch-v3";
 const PATCH_IDS = ["food-oakhouse-auburn", "food-north-fork-chai-newcastle", "food-philz-coffee-cupertino", "food-la-la-land-austin", "food-merit-coffee-austin"];
 
